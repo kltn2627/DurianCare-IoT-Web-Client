@@ -78,7 +78,7 @@ export const cameraClient = {
    */
   requestLivePreview: async (deviceId: string): Promise<boolean> => {
     try {
-      const response = await apiFetch(`/api/v1/camera/capture-now?device_id=${encodeURIComponent(deviceId)}`,
+      const response = await apiFetch(`/api/v1/camera/capture-now?device_id=${encodeURIComponent(deviceId)}&preview=1`,
         { method: "POST", body: JSON.stringify({ device_id: deviceId, preview: true }) });
       return response.status === 202;
     } catch {

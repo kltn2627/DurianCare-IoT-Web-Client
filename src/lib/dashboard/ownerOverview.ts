@@ -71,6 +71,9 @@ export function ownerStatCards(overview: OwnerOverview) {
     .map((d) => d.latestTelemetry?.soilMoisture ?? d.latestTelemetry?.soil_moisture)
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   const soilAvg = soilReadings.length ? soilReadings.reduce((a, b) => a + b, 0) / soilReadings.length : null;
+  // A station that reports but whose probe gave no value is a wiring/probe fault, not a missing sensor.
+  const probeFault = (overview.devices ?? []).some((d) =>
+    ["UNSTABLE", "NO_SIGNAL", "SATURATED", "UNCALIBRATED"].includes(String((d.latestTelemetry as { soilStatus?: unknown } | null)?.soilStatus ?? "")));
   const station = stationStat(iotSummaryOf(overview));
 
   return [
@@ -86,6 +89,7 @@ export function ownerStatCards(overview: OwnerOverview) {
       value: soilAvg === null ? "--" : `${Math.round(soilAvg)}%`,
       note: overview.signedOut ? signedOutNote
         : overview.devices === null ? UNAVAILABLE
+        : soilAvg === null && probeFault ? "Đầu dò đất đo không ổn định — kiểm tra dây cảm biến"
         : soilAvg === null ? "Chưa có cảm biến độ ẩm đất"
         : `${SOIL_NOTES[statusFromSoil(soilAvg) ?? "OPTIMAL"]} · ${soilReadings.length} cảm biến`,
       icon: "Droplets",

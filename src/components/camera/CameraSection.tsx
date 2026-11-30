@@ -27,20 +27,10 @@ import {
 } from "lucide-react";
 import { CameraApiError, cameraClient } from "@/lib/camera/client";
 import { captureImageSrc } from "@/lib/camera/imageSrc";
+import { MAX_SCHEDULE_SLOTS, cronToTime, isDaylight, schedulePayload, slotTimes } from "@/lib/camera/schedule";
 import type { AiDiagnosisResult, AiStatus, CameraCapture, CameraDevice, RiskLevel } from "@/lib/camera/types";
 
 // ── Config ────────────────────────────────────────────────────────────────────
-
-
-// Giới hạn khung giờ ban ngày (6h–16h) — ban đêm thiếu sáng, ảnh không dùng được
-const TIME_SLOTS = [
-  { cron: "0 6 * * *",  label: "06:00" },
-  { cron: "0 8 * * *",  label: "08:00" },
-  { cron: "0 10 * * *", label: "10:00" },
-  { cron: "0 12 * * *", label: "12:00" },
-  { cron: "0 14 * * *", label: "14:00" },
-  { cron: "0 16 * * *", label: "16:00" },
-];
 
 const DISEASE_NAMES: Record<string, string> = {
   ALGAL_LEAF_SPOT:      "Đốm rong tảo",
@@ -588,7 +578,11 @@ export function CameraSection() {
 
   // ── Schedule ──────────────────────────────────────────────────────────────
   const [schedEnabled, setSchedEnabled]   = useState(false);
+  // Slots are "HH:MM" times: the presets plus every saved or farmer-added time.
   const [selectedSlots, setSelectedSlots] = useState<Set<string>>(new Set());
+  const [extraTimes, setExtraTimes]       = useState<string[]>([]);
+  const [newTime, setNewTime]             = useState("");
+  const [schedLoaded, setSchedLoaded]     = useState(false);
   const [schedSaving, setSchedSaving]     = useState(false);
   const [schedSaved, setSchedSaved]       = useState(false);
   const [schedError, setSchedError]       = useState<string | null>(null);
@@ -596,38 +590,53 @@ export function CameraSection() {
   const fetchSchedule = useCallback(async () => {
     try {
       const result = await cameraClient.getSchedule(deviceId);
-      const active = new Set(result.schedules.filter((s) => s.enabled).map((s) => s.cron_expression));
-      setSelectedSlots(active);
-      setSchedEnabled(active.size > 0);
-    } catch { /* silent */ }
+      const active = result.schedules.filter((s) => s.enabled).map((s) => cronToTime(s.cron_expression))
+        .filter((time): time is string => time !== null);
+      setExtraTimes(active);
+      setSelectedSlots(new Set(active));
+      setSchedEnabled(active.length > 0);
+      setSchedLoaded(true);
+      setSchedError(null);
+    } catch {
+      // Saving replaces the whole schedule, so it stays blocked until the current one has been read.
+      setSchedLoaded(false);
+      setSchedError("Không tải được lịch chụp hiện tại. Bấm “Thử lại”.");
+    }
   }, [deviceId]);
 
   useEffect(() => { void fetchSchedule(); }, [fetchSchedule]);
 
-  // When enabling the schedule for the first time with nothing selected, pre-select all 6h–16h slots
+  const allTimes = slotTimes(extraTimes);
+
   const handleToggleSchedule = (enabled: boolean) => {
     setSchedEnabled(enabled);
-    if (enabled && selectedSlots.size === 0) {
-      setSelectedSlots(new Set(TIME_SLOTS.map((ts) => ts.cron)));
-    }
+    if (enabled && selectedSlots.size === 0) setSelectedSlots(new Set(["06:00", "12:00", "16:00"]));
   };
 
-  const toggleSlot = (cronExpr: string) =>
+  const toggleSlot = (time: string) =>
     setSelectedSlots((prev) => {
       const next = new Set(prev);
-      next.has(cronExpr) ? next.delete(cronExpr) : next.add(cronExpr);
+      if (next.has(time)) next.delete(time); else next.add(time);
       return next;
     });
 
+  const addCustomTime = () => {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(newTime)) { setSchedError("Nhập giờ theo dạng HH:MM, ví dụ 07:30."); return; }
+    if (!selectedSlots.has(newTime) && selectedSlots.size >= MAX_SCHEDULE_SLOTS) {
+      setSchedError(`Tối đa ${MAX_SCHEDULE_SLOTS} lần chụp mỗi ngày.`); return;
+    }
+    setSchedError(null);
+    setExtraTimes((prev) => [...new Set([...prev, newTime])]);
+    setSelectedSlots((prev) => new Set([...prev, newTime]));
+    setNewTime("");
+  };
+
   const handleSaveSchedule = async () => {
+    if (!schedLoaded) return;
     setSchedSaving(true);
     setSchedError(null);
     try {
-      const payload = schedEnabled
-        ? TIME_SLOTS.filter((ts) => selectedSlots.has(ts.cron)).map((ts) => ({
-            cron_expression: ts.cron, label: ts.label, enabled: true,
-          }))
-        : [];
+      const payload = schedEnabled ? schedulePayload(selectedSlots) : [];
       await cameraClient.updateSchedule(deviceId, payload);
       setSchedSaved(true);
       setTimeout(() => setSchedSaved(false), 3_000);
@@ -880,24 +889,26 @@ export function CameraSection() {
             </div>
 
             <p className="text-[12px] text-[#7e8b83]">
-              {schedEnabled ? "Chọn khung giờ chụp hàng ngày (6:00 – 16:00):" : "Bật lịch để cấu hình khung giờ."}
+              {schedEnabled ? "Chọn giờ chụp mỗi ngày, hoặc thêm giờ riêng:" : "Bật lịch để cấu hình khung giờ."}
             </p>
 
             {schedEnabled && (
               <p className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-700">
                 <Clock size={11} className="shrink-0" />
-                Chỉ hỗ trợ ban ngày (06:00 – 16:00) — ban đêm thiếu sáng, ảnh không dùng được.
+                Nên chụp ban ngày (06:00 – 18:00) — ban đêm thiếu sáng, ảnh khó phân tích.
               </p>
             )}
 
             <div className="grid grid-cols-3 gap-2">
-              {TIME_SLOTS.map((ts) => {
-                const active = schedEnabled && selectedSlots.has(ts.cron);
+              {allTimes.map((time) => {
+                const active = schedEnabled && selectedSlots.has(time);
                 return (
                   <button
-                    key={ts.cron}
+                    key={time}
+                    type="button"
+                    aria-pressed={active}
                     disabled={!schedEnabled}
-                    onClick={() => toggleSlot(ts.cron)}
+                    onClick={() => toggleSlot(time)}
                     className={`flex flex-col items-center rounded-xl border py-2 text-[11px] font-semibold transition-all
                       ${active
                         ? "border-[#2E5A44] bg-[#edf7f1] text-[#2E5A44] shadow-sm"
@@ -905,11 +916,32 @@ export function CameraSection() {
                       }`}
                   >
                     <Clock size={11} className="mb-0.5" />
-                    {ts.label}
+                    {time}
+                    {!isDaylight(time) ? <span className="text-[9px] font-medium text-amber-600">thiếu sáng</span> : null}
                   </button>
                 );
               })}
             </div>
+
+            {schedEnabled && (
+              <div className="flex items-center gap-2">
+                <input
+                  aria-label="Thêm giờ chụp"
+                  type="time"
+                  value={newTime}
+                  onChange={(event) => setNewTime(event.target.value)}
+                  className="h-9 flex-1 rounded-xl border border-[#dfe5de] px-3 text-[12px] font-semibold text-[#263a2f] outline-none focus:border-[#2E5A44]"
+                />
+                <button
+                  type="button"
+                  onClick={addCustomTime}
+                  disabled={!newTime}
+                  className="h-9 rounded-xl border border-[#2E5A44] px-3 text-[12px] font-bold text-[#2E5A44] disabled:opacity-40"
+                >
+                  Thêm giờ
+                </button>
+              </div>
+            )}
 
             {schedEnabled && selectedSlots.size === 0 && (
               <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-600">
@@ -917,12 +949,15 @@ export function CameraSection() {
               </p>
             )}
             {schedError && (
-              <p className="rounded-lg bg-red-50 px-2.5 py-1.5 text-[11px] text-red-600">{schedError}</p>
+              <p className="flex items-center justify-between gap-2 rounded-lg bg-red-50 px-2.5 py-1.5 text-[11px] text-red-600">
+                <span>{schedError}</span>
+                {!schedLoaded ? <button type="button" className="font-bold underline" onClick={() => void fetchSchedule()}>Thử lại</button> : null}
+              </p>
             )}
 
             <button
               onClick={handleSaveSchedule}
-              disabled={schedSaving || (schedEnabled && selectedSlots.size === 0)}
+              disabled={schedSaving || !schedLoaded || (schedEnabled && selectedSlots.size === 0)}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#D6A928] py-2 text-[12px] font-semibold text-white transition hover:bg-[#b8911e] disabled:opacity-50"
             >
               {schedSaving ? (
@@ -938,7 +973,7 @@ export function CameraSection() {
               <div className="rounded-xl bg-[#f9fbf9] px-3 py-2.5 space-y-1">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-[#536259]">Lịch đã cài</p>
                 <p className="text-[11px] text-[#7e8b83]">
-                  {TIME_SLOTS.filter((ts) => selectedSlots.has(ts.cron)).map((ts) => ts.label).join(" · ")} hàng ngày
+                  {[...selectedSlots].sort().join(" · ")} hàng ngày
                 </p>
                 <p className="flex items-center gap-1 text-[10px] text-[#2E5A44]">
                   <ScanSearch size={10} className="shrink-0" />

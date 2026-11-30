@@ -105,7 +105,7 @@ const growthStageLabels: Record<string, string> = {
   SEEDLING: "Cây con",
   VEGETATIVE: "Sinh trưởng",
   FLOWERING: "Ra hoa",
-  FRUITING: "Nuôi trái",
+  FRUITING: "Nuôi trái – sắp thu hoạch",
   PRODUCTIVE: "Đang thu hoạch",
   RENOVATION: "Cải tạo",
 };
@@ -433,7 +433,10 @@ export function ProfileView() {
   const gardenSummary = useMemo(() => {
     const varieties = Array.from(new Set(zones.flatMap(zone => zone.trees.map(tree => tree.variety?.trim())).filter(Boolean)));
     const totalTrees = zones.reduce((sum, zone) => sum + (Number(zone.currentTreeCount) || 0), 0);
-    const productiveZones = "Chưa rõ";
+    // Zones in fruit fill (sắp thu hoạch) or already harvesting, out of the zones with a known stage.
+    const staged = zones.filter((zone) => zone.growthStage);
+    const harvestingSoon = staged.filter((zone) => zone.growthStage === "FRUITING" || zone.growthStage === "PRODUCTIVE").length;
+    const productiveZones = staged.length ? `${harvestingSoon}/${zones.length} khu` : "Chưa rõ";
     return { varieties, totalTrees, productiveZones };
   }, [zones]);
 
@@ -565,7 +568,7 @@ export function ProfileView() {
             { label: "Trang trại", value: farms.length, icon: MapPinned },
             { label: "Khu đất", value: zones.length, icon: Trees },
             { label: "Tổng số cây", value: gardenSummary.totalTrees.toLocaleString("vi-VN"), icon: Sprout },
-            { label: "Đang thu hoạch", value: gardenSummary.productiveZones, icon: ShieldCheck },
+            { label: "Sắp / đang thu hoạch", value: gardenSummary.productiveZones, icon: ShieldCheck },
           ].map(({ label, value, icon: MetricIcon }) => (
             <article key={label} className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
               <MetricIcon size={18} className="text-[#2E5A44]" />

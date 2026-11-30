@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   BadgeCheck,
   BookOpenText,
-  Bot,
   CalendarDays,
   MapPinned,
   MessageCircleMore,
@@ -30,15 +29,14 @@ const featureLinks = [
   },
   {
     href: "/dashboard/client/cultivation-zones",
-    title: "Khu canh tác",
-    subtitle:
-      "Tạo khu canh tác thuộc trang trại, lưu diện tích, giống cây, ngày trồng và lịch sử thu hoạch.",
+    title: "Khu vườn & bản đồ cây",
+    subtitle: "Diện tích, giống, giai đoạn và vị trí từng cây trong vườn.",
     icon: MapPinned,
   },
   {
     href: "/dashboard/client/diagnosis",
     title: "Phân tích AI",
-    subtitle: "Xem lịch sử quét bệnh lá từ Mobile App theo từng gốc cây.",
+    subtitle: "Chụp lá để AI tìm bệnh và xem lại các lần quét.",
     icon: ScanSearch,
   },
   {
@@ -104,40 +102,26 @@ export default async function ClientDashboardPage() {
           userName={userName}
         />
 
-        <section className="grid gap-8 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {featureLinks.map(({ href, title, subtitle, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className="panel group flex min-h-[170px] flex-col justify-between p-7 transition hover:-translate-y-0.5 hover:border-[#cad9ce] hover:shadow-lg hover:shadow-[#2e5a4412]"
-            >
-              <span className="grid size-11 place-items-center rounded-xl bg-[#fbf2cb] text-[#795e11] transition group-hover:bg-[#2E5A44] group-hover:text-[#EED56D]">
-                <Icon size={20} />
-              </span>
-              <span>
-                <b className="block text-[13px] text-[#253b2f]">{title}</b>
-                <small className="mt-2 block text-[15px] leading-4 text-[#7d8981]">
-                  {subtitle}
-                </small>
-              </span>
-            </Link>
-          ))}
-        </section>
-
-        <section className="panel flex flex-col gap-8 p-7 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-7">
-            <span className="grid size-10 place-items-center rounded-xl bg-[#e9f0ea] text-[#2E5A44]">
-              <Bot size={20} />
-            </span>
-            <span>
-              <b className="block text-[13px]">
-                Luồng nghiệp vụ đã được tách riêng
-              </b>
-              <small className="mt-1 block text-[15px] text-[#7d8981]">
-                Chọn từng chức năng phía trên hoặc trên thanh điều hướng để thao
-                tác chi tiết.
-              </small>
-            </span>
+        <section aria-labelledby="quick-links-title">
+          <h2 id="quick-links-title" className="mb-3 text-[13px] font-extrabold uppercase tracking-[0.8px] text-[#7d8981]">
+            Lối tắt
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+            {featureLinks.map(({ href, title, subtitle, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className="panel group flex items-start gap-4 p-5 transition hover:-translate-y-0.5 hover:border-[#cad9ce] hover:shadow-lg hover:shadow-[#2e5a4412]"
+              >
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fbf2cb] text-[#795e11] transition group-hover:bg-[#2E5A44] group-hover:text-[#EED56D]">
+                  <Icon size={18} />
+                </span>
+                <span className="min-w-0">
+                  <b className="block text-[14px] text-[#253b2f]">{title}</b>
+                  <small className="mt-1 block text-[13px] leading-5 text-[#7d8981]">{subtitle}</small>
+                </span>
+              </Link>
+            ))}
           </div>
         </section>
       </div>
