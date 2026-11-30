@@ -109,7 +109,21 @@ export interface DecisionSupport {
   farmerNotes: string[];
 }
 
+/** One leaf the YOLOv11 detector cut out of the photo (original-image pixels), with its own diagnosis. */
+export interface LeafRegion {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  detectorConfidence: number;
+  label: string;
+  confidence: number;
+}
+
 export interface PredictionData {
+  leafRegions?: LeafRegion[];
+  imageWidth?: number | null;
+  imageHeight?: number | null;
   predictedDisease: string;
   confidence: number;
   confidenceLabel: string;

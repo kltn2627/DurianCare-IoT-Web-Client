@@ -46,6 +46,10 @@ type NavItem = {
   href: string;
   label: string;
   icon: typeof LayoutDashboard;
+  /** Section heading shown above the first item of a group (owner sidebar). */
+  group?: string;
+  /** Other paths that belong to this item, e.g. the tree map pages under "Khu vườn & cây". */
+  alsoMatches?: string[];
 };
 
 const ownerNav: NavItem[] = [
@@ -131,37 +135,31 @@ const engineerNav: NavItem[] = [
   { href: "/notifications", label: "Thông báo", icon: Bell },
 ];
 
+// Grouped by what the farmer is doing; "Khu canh tác" and "Bản đồ cây" are one entry (the zone page links its map).
 const ownerNavFixed: NavItem[] = [
   { href: "/dashboard/client", label: "Tổng quan", icon: LayoutDashboard },
   {
     href: "/dashboard/client/cultivation-zones",
-    label: "Khu canh tác",
+    label: "Khu vườn & bản đồ cây",
     icon: MapPinned,
-  },
-  {
-    href: "/dashboard/client/farms",
-    label: "Bản đồ cây",
-    icon: TreePine,
-  },
-  {
-    href: "/dashboard/client/sensors",
-    label: "Cảm biến IoT",
-    icon: Microscope,
+    group: "Vườn & canh tác",
+    alsoMatches: ["/dashboard/client/farms"],
   },
   {
     href: "/dashboard/client/calendar",
     label: "Lịch chăm sóc",
     icon: CalendarDays,
   },
-  { href: "/dashboard/client/diagnosis", label: "Phân tích AI", icon: Bot },
-  { href: "/dashboard/client/camera", label: "Camera ESP32", icon: Camera },
-  { href: "/dashboard/client/devices/setup", label: "Kết nối thiết bị", icon: Wifi },
   { href: "/dashboard/client/crops", label: "Vụ mùa & QR", icon: QrCode },
   {
-    href: "/dashboard/client/authorization",
-    label: "Ủy quyền",
-    icon: ShieldCheck,
+    href: "/dashboard/client/sensors",
+    label: "Cảm biến IoT",
+    icon: Microscope,
+    group: "Thiết bị IoT",
   },
+  { href: "/dashboard/client/camera", label: "Camera IoT", icon: Camera },
+  { href: "/dashboard/client/devices/setup", label: "Kết nối thiết bị", icon: Wifi },
+  { href: "/dashboard/client/diagnosis", label: "Phân tích AI", icon: Bot, group: "AI & hỗ trợ" },
   {
     href: "/dashboard/client/chat",
     label: "Chat AI & kỹ sư",
@@ -169,7 +167,14 @@ const ownerNavFixed: NavItem[] = [
   },
   { href: "/dashboard/client/knowledge", label: "Kiến thức", icon: BookOpen },
   { href: "/dashboard/community", label: "Cộng đồng", icon: UsersRound },
+  {
+    href: "/dashboard/client/authorization",
+    label: "Ủy quyền kỹ sư",
+    icon: ShieldCheck,
+    group: "Quản lý",
+  },
 ];
+void TreePine;
 
 const roleLabels: Record<DashboardRole, string> = {
   OWNER: "Chủ vườn",
@@ -199,14 +204,15 @@ function getInitials(name?: string) {
 }
 
 function isActivePath(pathname: string, item: NavItem, items: NavItem[]) {
+  const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const matches = items
-    .filter(
-      (candidate) =>
-        pathname === candidate.href ||
-        pathname.startsWith(`${candidate.href}/`),
-    )
-    .sort((a, b) => b.href.length - a.href.length);
-  return matches[0]?.href === item.href;
+    .map((candidate) => ({
+      candidate,
+      length: Math.max(0, ...[candidate.href, ...(candidate.alsoMatches ?? [])].filter(under).map((href) => href.length)),
+    }))
+    .filter(({ length }) => length > 0)
+    .sort((a, b) => b.length - a.length);
+  return matches[0]?.candidate.href === item.href;
 }
 
 export function DashboardShell({
@@ -399,8 +405,13 @@ export function DashboardShell({
                 ? notificationCount
                 : null;
             return (
+              <div key={item.href} className="contents">
+              {item.group ? (
+                collapsed
+                  ? <hr className="mx-2 my-2 border-neutral-200" />
+                  : <p className="mt-3 px-3 pb-1 text-[11px] font-extrabold uppercase tracking-[0.8px] text-neutral-400">{item.group}</p>
+              ) : null}
               <Link
-                key={item.href}
                 href={item.href}
                 title={collapsed ? item.label : undefined}
                 className={`group relative flex min-h-12 items-center gap-3 rounded-xl px-3 text-[15px] font-bold transition ${
@@ -424,6 +435,7 @@ export function DashboardShell({
                   <span className="absolute right-2 top-2 size-2 rounded-full bg-[#EED56D]" />
                 ) : null}
               </Link>
+              </div>
             );
           })}
         </div>

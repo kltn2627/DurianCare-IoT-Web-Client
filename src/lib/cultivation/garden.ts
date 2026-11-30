@@ -6,8 +6,9 @@ import type { TreeSummary } from "@/lib/trees/types";
 export interface GardenZone extends CanonicalCultivationZone {
   currentTreeCount: number;
   variety: string;
-  plantingDate: null;
-  growthStage: null;
+  /** From the zone's agronomy profile ("YYYY-MM-DD"), or null when the farmer never entered it. */
+  plantingDate: string | null;
+  growthStage: string | null;
   areaValue: number | null;
   areaUnit: "SQUARE_METER";
   trees: TreeSummary[];
@@ -22,9 +23,12 @@ export async function enrichGardenZone(zone: CanonicalCultivationZone): Promise<
   if (detail.activeTreeCount !== active.length) {
     throw new Error("Số cây chưa đồng bộ. Vui lòng tải lại.");
   }
+  // Stage and planting date come from the zone's agronomy profile; tree count and varieties from the tree map.
+  const agronomy = zone.agronomy ?? null;
   return { ...zone, currentTreeCount: active.length, trees: active,
-    variety: [...new Set(active.map(tree => tree.variety).filter(Boolean))].join(", "),
-    plantingDate: null, growthStage: null, areaValue: zone.areaSquareMeters ?? null, areaUnit: "SQUARE_METER" };
+    variety: [...new Set(active.map(tree => tree.variety).filter(Boolean))].join(", ") || agronomy?.variety || "",
+    plantingDate: agronomy?.plantingDate ?? null, growthStage: agronomy?.growthStage ?? null,
+    areaValue: zone.areaSquareMeters ?? null, areaUnit: "SQUARE_METER" };
 }
 
 export async function loadGardenCatalog() {

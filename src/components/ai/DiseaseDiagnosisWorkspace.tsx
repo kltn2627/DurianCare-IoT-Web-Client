@@ -27,6 +27,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AiApiError, predictLeafDisease } from "@/lib/ai/client";
+import { LeafRegionsPanel } from "@/components/ai/LeafRegionsPanel";
 import type {
   KnowledgeLineItem,
   PredictionData,
@@ -792,6 +793,15 @@ export function DiseaseDiagnosisWorkspace({ treeId = null, treeCode = null }: { 
               onFullscreen={() => {
                 if (diagnosisImageUrl) setViewerMode("fullscreen");
               }}
+            />
+          </div>
+
+          <div className="mt-6">
+            <LeafRegionsPanel
+              imageUrl={originalImageUrl || diagnosisImageUrl}
+              regions={report.result.leafRegions ?? []}
+              width={report.result.imageWidth}
+              height={report.result.imageHeight}
             />
           </div>
 
