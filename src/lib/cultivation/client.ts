@@ -99,7 +99,7 @@ async function cultivationRequest<T>(
 
   if (!response.ok) {
     throw new CultivationApiError(
-      errorMessage(payload, response.statusText),
+      errorMessage(payload, friendlyStatus(response.status)),
       response.status,
       payload,
     );
@@ -125,7 +125,16 @@ function errorMessage(payload: unknown, fallback: string) {
     return String((payload as { detail: unknown }).detail);
   }
 
-  return fallback || "Khong the tai du lieu lich canh tac.";
+  return fallback || "Không thể tải dữ liệu canh tác.";
+}
+
+/** Plain-language message when the service sent no readable reason (never the raw HTTP status text). */
+function friendlyStatus(status: number) {
+  if (status === 401) return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+  if (status === 403) return "Bạn không có quyền xem dữ liệu này.";
+  if (status === 404) return "Chưa có dữ liệu cho mục này.";
+  if (status >= 500) return "Hệ thống canh tác đang bận. Vui lòng thử lại sau ít phút.";
+  return "Không thể tải dữ liệu canh tác.";
 }
 
 function unwrapArray<T>(payload: unknown): T[] {
@@ -533,8 +542,9 @@ export const cultivationClient = {
       note?: string;
     },
   ) =>
+    // Under /cultivation-seasons/** so the gateway routes it to the cultivation service.
     cultivationRequest<TreeYieldObservation>(
-      `/api/v1/trees/${encodeURIComponent(treeId)}/yield-observations`,
+      `/api/v1/cultivation-seasons/${encodeURIComponent(body.seasonId)}/zones/${encodeURIComponent(body.zoneId)}/trees/${encodeURIComponent(treeId)}/yield-observations`,
       {
         method: "POST",
         body: JSON.stringify(body),
@@ -543,7 +553,7 @@ export const cultivationClient = {
 
   listTreeYieldObservations: (treeId: string, seasonId: string) =>
     cultivationRequest<TreeYieldObservation[]>(
-      `/api/v1/trees/${encodeURIComponent(treeId)}/yield-observations${queryString({ seasonId })}`,
+      `/api/v1/cultivation-seasons/${encodeURIComponent(seasonId)}/trees/${encodeURIComponent(treeId)}/yield-observations`,
     ),
 
   getYieldForecast: (seasonId: string, zoneId: string) =>

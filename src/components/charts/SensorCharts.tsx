@@ -22,7 +22,8 @@ const CONNECTION_LABELS: Record<string, string> = {
 export const SENSOR_RANGE_OPTIONS = [
   { key: "today", label: "Hôm nay", limit: 1000, resolution: "raw" },
   { key: "24h", label: "24 Giờ qua", limit: 1000, resolution: "raw" },
-  { key: "7d", label: "7 Ngày qua", limit: 1000, resolution: "raw" },
+  // A week holds ~60k raw rows at the device's 10 s cadence; per-source hourly averages draw it evenly.
+  { key: "7d", label: "7 Ngày qua", limit: 1000, resolution: "bucketed" },
   // Long ranges exceed the raw-row cap, so they read server-side per-source time buckets.
   { key: "month", label: "Theo tháng", limit: 1000, resolution: "bucketed" },
   { key: "season", label: "Toàn vụ mùa", limit: 1000, resolution: "bucketed" },
@@ -64,6 +65,7 @@ export function SensorCharts() {
     wetThreshold: 85,
   }));
   const hasSyntheticSeries = chartData.some((point) => point.syntheticCount > 0);
+  const hasSyntheticSoil = chartData.some((point) => point.syntheticSoilMoisture !== null);
   // Bucketed views hold explicit empty slots; bridging them would draw measurements that do not exist.
   const keepGaps = history.resolution === "bucketed";
   const statusData = useMemo(() => statusDistribution(seasonHistory.statusCounts), [seasonHistory]);
@@ -316,6 +318,7 @@ export function SensorCharts() {
                   <ReferenceLine y={60} stroke="#D6A928" strokeDasharray="5 5" label={{ value: "Khô <60%", fill: "#8a6810", fontSize: 11 }} />
                   <ReferenceLine y={85} stroke="#477681" strokeDasharray="5 5" label={{ value: "Úng >85%", fill: "#477681", fontSize: 11 }} />
                   <Bar dataKey="soilMoisture" name="Độ ẩm đất %" fill="#78966A" radius={[4, 4, 0, 0]} />
+                  {hasSyntheticSoil ? <Bar dataKey="syntheticSoilMoisture" name={`Độ ẩm đất % (${SIM})`} fill="#c9dccd" stroke="#8fb39a" radius={[4, 4, 0, 0]} /> : null}
                 </BarChart>
               </ResponsiveContainer>
             ) : null}
@@ -329,6 +332,7 @@ export function SensorCharts() {
                   <ReferenceLine y={60} stroke="#D6A928" strokeDasharray="5 5" label={{ value: "Khô <60%", fill: "#8a6810", fontSize: 11 }} />
                   <ReferenceLine y={85} stroke="#477681" strokeDasharray="5 5" label={{ value: "Úng >85%", fill: "#477681", fontSize: 11 }} />
                   <Area connectNulls={!keepGaps} type="monotone" dataKey="soilMoisture" name="Độ ẩm đất %" stroke="#78966A" fill="#dceadd" strokeWidth={3} dot={keepGaps ? { r: 2 } : false} />
+                  {hasSyntheticSoil ? <Area connectNulls={!keepGaps} type="monotone" dataKey="syntheticSoilMoisture" name={`Độ ẩm đất % (${SIM})`} stroke="#8fb39a" fill="none" strokeDasharray="6 4" strokeWidth={2} /> : null}
                 </AreaChart>
               </ResponsiveContainer>
             ) : null}
@@ -342,6 +346,7 @@ export function SensorCharts() {
                   <ReferenceLine y={60} stroke="#D6A928" strokeDasharray="5 5" label={{ value: "Khô <60%", fill: "#8a6810", fontSize: 11 }} />
                   <ReferenceLine y={85} stroke="#477681" strokeDasharray="5 5" label={{ value: "Úng >85%", fill: "#477681", fontSize: 11 }} />
                   <Line connectNulls={!keepGaps} type="monotone" dataKey="soilMoisture" name="Độ ẩm đất %" stroke="#78966A" strokeWidth={3} dot={{ r: 2 }} />
+                  {hasSyntheticSoil ? <Line connectNulls={!keepGaps} type="monotone" dataKey="syntheticSoilMoisture" name={`Độ ẩm đất % (${SIM})`} stroke="#8fb39a" strokeDasharray="6 4" strokeWidth={2} dot={false} /> : null}
                 </LineChart>
               </ResponsiveContainer>
             ) : null}

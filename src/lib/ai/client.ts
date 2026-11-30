@@ -129,6 +129,9 @@ function normalizePredictionData(data: Record<string, unknown> | null): Predicti
     deviceId: readString(data?.deviceId ?? data?.device_id),
     usedDetectionCrop: Boolean(data?.usedDetectionCrop ?? data?.used_detection_crop),
     boundingBox: parseBoundingBox(data?.boundingBox ?? data?.bounding_box),
+    leafRegions: parseLeafRegions(data?.leafRegions ?? data?.leaf_regions),
+    imageWidth: Number(data?.imageWidth ?? data?.image_width) || null,
+    imageHeight: Number(data?.imageHeight ?? data?.image_height) || null,
     image: parseStoredImage(data?.image),
     recommendation: isRecord(data?.recommendation)
       ? (data.recommendation as unknown as PredictionResponse["data"]["recommendation"])
@@ -140,6 +143,21 @@ function normalizePredictionData(data: Record<string, unknown> | null): Predicti
         : null,
     historyId: readString(data?.historyId ?? data?.history_id),
   };
+}
+
+function parseLeafRegions(value: unknown): NonNullable<PredictionResponse["data"]["leafRegions"]> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!isRecord(item)) return [];
+    const box = ["left", "top", "right", "bottom"].map((key) => Number(item[key]));
+    if (box.some((n) => !Number.isFinite(n)) || box[2] <= box[0] || box[3] <= box[1]) return [];
+    return [{
+      left: box[0], top: box[1], right: box[2], bottom: box[3],
+      detectorConfidence: Number(item.detectorConfidence ?? item.detector_confidence ?? 0),
+      label: readString(item.label) ?? "",
+      confidence: Number(item.confidence ?? 0),
+    }];
+  });
 }
 
 function normalizePredictionHistoryResponse(payload: unknown): PredictionHistoryResponse {

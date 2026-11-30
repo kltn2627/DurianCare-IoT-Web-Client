@@ -15,6 +15,8 @@ export type SensorChartPoint = {
   soilMoisture: number | null;
   syntheticAirHumidity: number | null;
   syntheticCount: number;
+  /** Labelled simulated soil moisture, drawn as its own dashed series. */
+  syntheticSoilMoisture: number | null;
   syntheticTemperature: number | null;
   temperature: number | null;
 };
@@ -50,7 +52,8 @@ export function seriesFromReadings(readings: IotTelemetryReading[], incomplete =
       at: reading.measuredAt,
       airHumidity: synthetic ? null : humidity,
       measuredCount: synthetic ? 0 : 1,
-      soilMoisture: reading.soilMoisture ?? reading.soil_moisture ?? null,
+      soilMoisture: synthetic ? null : reading.soilMoisture ?? reading.soil_moisture ?? null,
+      syntheticSoilMoisture: synthetic ? reading.soilMoisture ?? reading.soil_moisture ?? null : null,
       syntheticAirHumidity: synthetic ? humidity : null,
       syntheticCount: synthetic ? 1 : 0,
       syntheticTemperature: synthetic ? reading.temperature : null,
@@ -77,6 +80,7 @@ export function seriesFromBuckets(buckets: IotTelemetryBucket[], bucketSeconds: 
       point.syntheticCount += bucket.count;
       point.syntheticTemperature = bucket.temperature;
       point.syntheticAirHumidity = bucket.humidity;
+      point.syntheticSoilMoisture = bucket.soilMoisture;
     } else {
       point.measuredCount += bucket.count;
       point.temperature = bucket.temperature;
@@ -100,7 +104,7 @@ export function seriesFromBuckets(buckets: IotTelemetryBucket[], bucketSeconds: 
 function emptyPoint(at: string): SensorChartPoint {
   return {
     at, airHumidity: null, measuredCount: 0, soilMoisture: null,
-    syntheticAirHumidity: null, syntheticCount: 0, syntheticTemperature: null, temperature: null,
+    syntheticAirHumidity: null, syntheticCount: 0, syntheticSoilMoisture: null, syntheticTemperature: null, temperature: null,
   };
 }
 
