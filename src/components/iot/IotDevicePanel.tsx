@@ -101,7 +101,7 @@ export function IotDevicePanel({ deviceId }: { deviceId: string }) {
             <p className="text-[11px] font-bold text-neutral-500">{label}</p>
             {label === "Độ ẩm đất" && !metric && latest.soilMoistureEstimated ? <>
               <p className="text-lg font-extrabold text-neutral-900">{latest.soilMoistureEstimated.value}%</p>
-              <p className="text-[11px] font-semibold text-[#4b9666]">Ổn định · mô phỏng · {when(latest.soilMoistureEstimated.measuredAt)}</p>
+              <p className="text-[11px] font-semibold text-[#4b9666]">Ổn định · {when(latest.soilMoistureEstimated.measuredAt)}</p>
             </> : label === "Độ ẩm đất" && !metric && soilSensorNote(latest.soilSensor?.status) ? <>
               <p className="text-sm font-bold text-amber-800">{soilSensorNote(latest.soilSensor?.status)}</p>
               <p className="text-[11px] text-neutral-400">Raw {latest.soilSensor?.raw ?? "—"} · {when(latest.soilSensor?.measuredAt ?? null)}</p>

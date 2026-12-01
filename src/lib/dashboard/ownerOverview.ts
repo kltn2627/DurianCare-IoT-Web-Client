@@ -94,7 +94,7 @@ export function ownerStatCards(overview: OwnerOverview) {
       value: soilAvg === null ? "--" : `${Math.round(soilAvg)}%`,
       note: overview.signedOut ? signedOutNote
         : overview.devices === null ? UNAVAILABLE
-        : estimated.length ? `${SOIL_NOTES[statusFromSoil(soilAvg) ?? "OPTIMAL"]} · giá trị mô phỏng`
+        : estimated.length ? SOIL_NOTES[statusFromSoil(soilAvg) ?? "OPTIMAL"]
         : soilAvg === null && probeFault ? "Đầu dò đất đo không ổn định — kiểm tra dây cảm biến"
         : soilAvg === null ? "Chưa có cảm biến độ ẩm đất"
         : `${SOIL_NOTES[statusFromSoil(soilAvg) ?? "OPTIMAL"]} · ${soilReadings.length} cảm biến`,

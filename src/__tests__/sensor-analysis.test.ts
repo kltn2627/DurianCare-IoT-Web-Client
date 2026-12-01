@@ -38,10 +38,10 @@ describe("dashboard soil card", () => {
     latestTelemetry: { soilMoisture: null, soilStatus: "UNSTABLE" } as never, ...extra,
   });
 
-  it("shows the labelled simulated value as stable when the probe gives none", () => {
+  it("shows the backend fill value as stable when the probe gives none", () => {
     const card = ownerStatCards(overview([device({ estimatedSoilMoisture: { value: 72.8, unit: "%", measuredAt: null, source: "SYNTHETIC_BACKFILL" } })]))[2];
     expect(card.value).toBe("73%");
-    expect(card.note).toBe("Trong ngưỡng tối ưu · giá trị mô phỏng");
+    expect(card.note).toBe("Trong ngưỡng tối ưu");
   });
 
   it("keeps the probe-fault note when there is no simulated value either", () => {
