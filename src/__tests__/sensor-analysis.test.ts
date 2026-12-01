@@ -34,7 +34,7 @@ describe("dashboard soil card", () => {
     signedOut: false, farms: [], trees: 0, zones: 0, alerts: 0, devices,
   });
   const device = (extra: object) => ({
-    deviceUid: "esp32-01", farmId: "f", id: "d", lastSeenAt: null, name: "Trạm", status: "ACTIVE", telemetryState: "HAS_TELEMETRY",
+    cultivationAreaId: null, deviceUid: "esp32-01", farmId: "f", id: "d", lastSeenAt: null, name: "Trạm", status: "ACTIVE", telemetryState: "HAS_TELEMETRY",
     latestTelemetry: { soilMoisture: null, soilStatus: "UNSTABLE" } as never, ...extra,
   });
 
