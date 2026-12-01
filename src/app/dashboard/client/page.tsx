@@ -100,6 +100,7 @@ export default async function ClientDashboardPage() {
           initialNowIso={new Date().toISOString()}
           initialOverview={overview}
           userName={userName}
+          hasSession={Boolean(session)}
         />
 
         <section aria-labelledby="quick-links-title">

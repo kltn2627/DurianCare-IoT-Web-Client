@@ -24,6 +24,9 @@ function friendlyError(status: number) {
 /** Drops retrieval citations ("(Đoạn truy xuất 2)", "KIẾN THỨC CÓ CẤU TRÚC") and *italic* markers meant for engineers. */
 export function cleanAnswer(text: string) {
   return text
+    // The sources are listed once under the answer; drop the in-body "Nguồn tham khảo:" block.
+    .replace(/\n\s*(?:\*\*)?(?:Nguồn tham khảo|Nguồn|Sources?)(?:\*\*)?\s*:?[ \t]*\n(?:[ \t]*[-•*].*(?:\n|$))+\s*$/i, "\n")
+    .trimEnd()
     .replace(/\s*\((?:[^()]*?(?:Đoạn truy xuất|KIẾN THỨC CÓ CẤU TRÚC)[^()]*)\)/gi, "")
     .replace(/(^|[^*])\*(?!\s)([^*\n]+?)\*(?!\*)/g, "$1$2")
     .replace(/[ \t]+\./g, ".");

@@ -20,10 +20,13 @@ export function OwnerDashboardLive({
   initialNowIso,
   initialOverview,
   userName,
+  hasSession = false,
 }: {
   initialNowIso: string;
   initialOverview: OwnerOverview;
   userName: string;
+  /** A session cookie exists, so the browser can still load through the refreshing proxy. */
+  hasSession?: boolean;
 }) {
   const [now, setNow] = useState(() => new Date(initialNowIso));
   const [overview, setOverview] = useState<OwnerOverview>(initialOverview);
@@ -42,9 +45,10 @@ export function OwnerDashboardLive({
     return () => clearTimeout(timer);
   }, []);
 
-  // Overview polling (signed-out sessions have no token for the proxy, so they are not polled).
+  // Overview polling. An expired access cookie renders the server pass as signed out although the session
+  // (refresh token) is still valid: load at once through the proxy, which rotates the token.
   useEffect(() => {
-    if (initialOverview.signedOut) return;
+    if (initialOverview.signedOut && !hasSession) return;
     let cancelled = false;
     const refresh = async () => {
       if (inFlight.current || document.visibilityState === "hidden") return;
@@ -57,6 +61,7 @@ export function OwnerDashboardLive({
         inFlight.current = false;
       }
     };
+    if (initialOverview.signedOut) void refresh();
     const interval = setInterval(refresh, IOT_REFRESH_MS);
     const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
     document.addEventListener("visibilitychange", onVisible);
@@ -65,7 +70,7 @@ export function OwnerDashboardLive({
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [initialOverview.signedOut]);
+  }, [initialOverview.signedOut, hasSession]);
 
   const summary: IotSummary = iotSummaryOf(overview);
   const stats = ownerStatCards(overview);

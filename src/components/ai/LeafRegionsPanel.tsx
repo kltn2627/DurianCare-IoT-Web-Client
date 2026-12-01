@@ -28,10 +28,10 @@ export function LeafRegionsPanel({ imageUrl, regions, width, height }: {
     <section className="rounded-[24px] border border-[#e3eae3] bg-white p-5">
       <h3 className="flex items-center gap-2 text-[14px] font-extrabold text-neutral-900">
         <Scan size={16} className="text-[#2E5A44]" />
-        YOLOv11 đã tìm thấy {regions.length} lá trong ảnh
+        YOLOv11 đã tìm thấy {regions.filter((region) => region.detectorConfidence > 0).length} lá trong ảnh
       </h3>
       <p className="mt-1 text-[12px] text-neutral-500">
-        Mỗi khung là một lá được cắt ra và phân tích riêng; kết luận chung lấy theo các lá rõ nhất.
+        Mỗi khung là một lá được cắt ra và phân tích riêng.{regions.some((region) => region.detectorConfidence <= 0) ? " Khung \"vùng quét bổ sung\" là vùng AI quét thêm để không bỏ sót lá bệnh." : ""}
       </p>
 
       <div className="relative mt-4 overflow-hidden rounded-2xl bg-[#f3f6f3]">
@@ -74,7 +74,7 @@ export function LeafRegionsPanel({ imageUrl, regions, width, height }: {
               />
               <figcaption className="space-y-0.5 p-2 text-[11px]">
                 <b className="block text-neutral-900">Lá {index + 1}: {LABELS[region.label] ?? region.label}</b>
-                <span className="block text-neutral-500">Độ tin cậy {region.confidence.toFixed(1)}% · nhận diện lá {region.detectorConfidence.toFixed(0)}%</span>
+                <span className="block text-neutral-500">Độ tin cậy {region.confidence.toFixed(1)}% · {region.detectorConfidence > 0 ? `nhận diện lá ${region.detectorConfidence.toFixed(0)}%` : "vùng quét bổ sung"}</span>
               </figcaption>
             </figure>
           );
