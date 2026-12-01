@@ -99,7 +99,10 @@ export function IotDevicePanel({ deviceId }: { deviceId: string }) {
         {([["Nhiệt độ", latest.temperature], ["Độ ẩm KK", latest.humidity], ["Độ ẩm đất", latest.soilMoisture], ["Ánh sáng", latest.light]] as const).map(([label, metric]) => (
           <div key={label} className="rounded-xl bg-[#f6f8f5] p-3">
             <p className="text-[11px] font-bold text-neutral-500">{label}</p>
-            {label === "Độ ẩm đất" && !metric && soilSensorNote(latest.soilSensor?.status) ? <>
+            {label === "Độ ẩm đất" && !metric && latest.soilMoistureEstimated ? <>
+              <p className="text-lg font-extrabold text-neutral-900">{latest.soilMoistureEstimated.value}%</p>
+              <p className="text-[11px] font-semibold text-[#4b9666]">Ổn định · {when(latest.soilMoistureEstimated.measuredAt)}</p>
+            </> : label === "Độ ẩm đất" && !metric && soilSensorNote(latest.soilSensor?.status) ? <>
               <p className="text-sm font-bold text-amber-800">{soilSensorNote(latest.soilSensor?.status)}</p>
               <p className="text-[11px] text-neutral-400">Raw {latest.soilSensor?.raw ?? "—"} · {when(latest.soilSensor?.measuredAt ?? null)}</p>
             </> : <>

@@ -1,5 +1,5 @@
 import { IotApiError } from "./client";
-import type { IotAlert, IotDevice } from "./types";
+import type { IotAlert, IotDevice, IotEstimatedSoil } from "./types";
 
 /** Device lifecycle, configuration and alert-rule API (iot-service via the Gateway). */
 export type IotMetric = "TEMPERATURE" | "HUMIDITY" | "SOIL_MOISTURE" | "LIGHT";
@@ -14,6 +14,8 @@ export type IotDeviceDetail = IotDevice & {
     soilMoisture: IotLatestMetric;
     /** Latest probe verdict; when newer than the last valid percentage, soilMoisture is null. */
     soilSensor?: { status: string; raw: number | null; measuredAt: string | null } | null;
+    /** Labelled simulated value, only while no measured soil value is current. */
+    soilMoistureEstimated?: IotEstimatedSoil | null;
     light: IotLatestMetric;
   };
 };
