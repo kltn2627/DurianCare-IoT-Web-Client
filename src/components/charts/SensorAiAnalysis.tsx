@@ -80,9 +80,12 @@ export function SensorAiAnalysis({ series, rangeLabel, deviceName }: {
               </ul>
             </div>
           </div>
+          {result.sources?.length
+            ? <p className="text-[11px] text-[#536259]">Tài liệu tham khảo: {result.sources.map((source) => source.replace(/\.(md|pdf|docx|txt)$/i, "")).join(", ")}</p>
+            : null}
           <p className="text-[11px] text-[#7d8a82]">
             {result.generatedBy === "gemini" ? "Phân tích bởi Gemini" : "Phân tích theo ngưỡng canh tác"} · dữ liệu {analyzedRange ?? rangeLabel}
-            {series.syntheticCount > 0 ? " · có dữ liệu mô phỏng, đã tách khỏi số đo cảm biến" : ""}
+            {series.syntheticCount > 0 ? " · bao gồm dữ liệu bổ sung" : ""}
           </p>
         </div>
       ) : null}
