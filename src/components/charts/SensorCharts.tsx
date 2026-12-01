@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { soilSensorNote } from "@/lib/iot/soil";
+import { ESTIMATED_SOIL_NOTE, soilSensorNote } from "@/lib/iot/soil";
+import { SensorAiAnalysis } from "@/components/charts/SensorAiAnalysis";
 import { Activity, Droplets, RefreshCw, SunMedium, ThermometerSun } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { iotClient } from "@/lib/iot/client";
-import type { IotDevice, IotTelemetryReading } from "@/lib/iot/types";
+import type { IotDevice, IotEstimatedSoil, IotTelemetryReading } from "@/lib/iot/types";
 import { currentMonthKey, formatTimeLabel, historyQueryForRange, seasonMonthOptions } from "@/lib/iot/ranges";
 import { completeTelemetryHistory, loadBucketedHistory, loadDashboardHistory } from "@/lib/iot/history";
 import { SYNTHETIC_LABEL, pointSourceLabel } from "@/lib/iot/provenance";
@@ -49,6 +50,7 @@ export function SensorCharts() {
   const [climateMode, setClimateMode] = useState<SensorChartMode>("area");
   const [soilMode, setSoilMode] = useState<SensorChartMode>("bar");
   const [latest, setLatest] = useState<IotTelemetryReading | null>(null);
+  const [estimatedSoil, setEstimatedSoil] = useState<IotEstimatedSoil | null>(null);
   const [selectedMonth, setSelectedMonth] = useState(() => currentMonthKey());
   const [history, setHistory] = useState<SensorSeries>(EMPTY_SERIES);
   const [seasonHistory, setSeasonHistory] = useState<SensorSeries>(EMPTY_SERIES);
@@ -110,6 +112,7 @@ export function SensorCharts() {
     if (options.showLoading !== false) {
       setLoading(true);
       setLatest(null);
+      setEstimatedSoil(null);
       setHistory(EMPTY_SERIES);
       setSeasonHistory(EMPTY_SERIES);
     }
@@ -129,14 +132,17 @@ export function SensorCharts() {
       };
       const selectedHistory = fetchHistory(timeRange);
       const [latestResponse, historyResponse, seasonResponse] = await Promise.all([
-        isRawSensorFallback ? iotClient.rawLatestTelemetry(device.deviceUid)
-          : iotClient.latestTelemetry(deviceId).then(response => response.telemetry),
+        isRawSensorFallback ? iotClient.rawLatestTelemetry(device.deviceUid).then(telemetry => ({ telemetry, estimated: null }))
+          : iotClient.latestTelemetry(deviceId).then(response => ({
+            telemetry: response.telemetry, estimated: response.latestByMetric?.soilMoistureEstimated ?? null,
+          })),
         selectedHistory,
         timeRange === "season" ? selectedHistory
           : fetchHistory("season"),
       ]);
       if (sequence !== requestSequence.current) return;
-      setLatest(latestResponse);
+      setLatest(latestResponse.telemetry);
+      setEstimatedSoil(latestResponse.estimated);
       setHistory(historyResponse);
       setSeasonHistory(seasonResponse);
     } catch (loadError) {
@@ -238,8 +244,15 @@ export function SensorCharts() {
       <div className="mt-7 grid gap-7 md:grid-cols-3">
         <GaugeCard icon={ThermometerSun} label="Nhiệt độ hiện tại" max={40} min={20} unit="°C" value={latest?.temperature ?? null} />
         <GaugeCard icon={Droplets} label="Độ ẩm không khí" max={100} min={0} unit="%" value={latest?.humidity ?? latest?.air_humidity ?? null} />
-        <GaugeCard icon={SunMedium} label="Độ ẩm đất" max={100} min={0} unit="%" value={latest?.soilMoisture ?? latest?.soil_moisture ?? null} warning={latest?.status ?? null}
-          note={soilSensorNote(latest?.soilStatus)} />
+        {(() => {
+          const measured = latest?.soilMoisture ?? latest?.soil_moisture ?? null;
+          // No valid probe value: show the labelled simulated value the backend keeps current.
+          const useEstimate = measured === null && estimatedSoil !== null;
+          return <GaugeCard icon={SunMedium} label="Độ ẩm đất" max={100} min={0} unit="%"
+            value={useEstimate ? estimatedSoil.value : measured}
+            warning={useEstimate ? estimatedSoil.status ?? null : latest?.status ?? null}
+            note={useEstimate ? ESTIMATED_SOIL_NOTE : soilSensorNote(latest?.soilStatus)} noteTone={useEstimate ? "ok" : "warn"} />;
+        })()}
       </div>
 
       {selectedDevice?.telemetrySource === "registry" ? <IotDevicePanel key={selectedDevice.id} deviceId={selectedDevice.id} /> : null}
@@ -355,6 +368,13 @@ export function SensorCharts() {
         </div>
       </div>
 
+      <SensorAiAnalysis
+        series={history}
+        rangeLabel={timeRange === "month"
+          ? monthOptions.find((month) => month.key === selectedMonth)?.label ?? "Theo tháng"
+          : SENSOR_RANGE_OPTIONS.find((option) => option.key === timeRange)?.label ?? "Kỳ đang xem"}
+        deviceName={selectedDevice?.name ?? null} />
+
       <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_1.3fr]">
         <div>
           <h3 className="mb-4 text-[13px] font-bold text-[#536259]">PHÂN BỔ TRẠNG THÁI CÁC MẪU</h3>
@@ -452,6 +472,7 @@ function GaugeCard({
   value,
   warning,
   note,
+  noteTone = "warn",
 }: {
   icon: typeof ThermometerSun;
   label: string;
@@ -462,6 +483,8 @@ function GaugeCard({
   warning?: string | null;
   /** Shown instead of "--" when the device reported why there is no valid value. */
   note?: string | null;
+  /** "ok": the note accompanies a shown value (e.g. simulated); "warn": it replaces a missing one. */
+  noteTone?: "ok" | "warn";
 }) {
   const percent = value === null ? 0 : clamp(((value - min) / (max - min)) * 100, 0, 100);
   const color = warning === "DRY_WARNING" || warning === "WET_WARNING"
@@ -476,7 +499,8 @@ function GaugeCard({
           <span className="grid size-9 place-items-center rounded-xl bg-[#edf3ee] text-[#2E5A44]"><Icon size={18} /></span>
           <small className="mt-4 block text-[14px] font-bold text-[#536259]">{label}</small>
           <b className="mt-1 block text-xl text-[#263a2f]">{value === null ? "--" : `${formatValue(value)} ${unit}`}</b>
-          {value === null && note ? <span className="mt-1 block text-[12px] font-semibold text-amber-800">{note}</span> : null}
+          {note && (value === null || noteTone === "ok")
+            ? <span className={`mt-1 block text-[12px] font-semibold ${noteTone === "ok" ? "text-[#4b9666]" : "text-amber-800"}`}>{note}</span> : null}
         </div>
         <div
           className="grid size-20 place-items-center rounded-full"
