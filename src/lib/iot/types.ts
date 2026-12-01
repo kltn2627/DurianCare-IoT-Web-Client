@@ -51,6 +51,8 @@ export type IotDevice = {
   lastSeenAt: string | null;
   provisioningStatus?: "PROVISIONED" | "CLAIMED";
   latestTelemetry: IotTelemetryReading | null;
+  /** Labelled simulated soil moisture, present only while the probe gives no valid value. */
+  estimatedSoilMoisture?: IotEstimatedSoil | null;
   name: string;
   status: string;
   telemetryState: string;
@@ -63,9 +65,18 @@ export type IotDeviceListResponse = {
   devices: IotDevice[];
 };
 
+export type IotEstimatedSoil = {
+  value: number;
+  unit: string;
+  measuredAt: string | null;
+  source: "SYNTHETIC_BACKFILL";
+  status?: string | null;
+};
+
 export type IotTelemetryLatestResponse = {
   device: IotDeviceSummary;
   telemetry: IotTelemetryReading | null;
+  latestByMetric?: { soilMoistureEstimated?: IotEstimatedSoil | null } | null;
 };
 
 export type IotTelemetryHistoryResponse = {

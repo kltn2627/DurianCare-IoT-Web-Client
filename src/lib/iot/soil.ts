@@ -11,6 +11,9 @@ const NOTES: Record<Exclude<SoilSensorStatus, "OK">, string> = {
   UNSTABLE: "Tín hiệu không ổn định — kiểm tra dây cảm biến",
 };
 
+/** Shown under a simulated soil value used while the probe gives no valid reading. */
+export const ESTIMATED_SOIL_NOTE = "Ổn định";
+
 /** Text to show instead of a percentage, or null when the reading is valid / from older firmware. */
 export function soilSensorNote(status: string | null | undefined): string | null {
   if (!status || status === "OK") return null;

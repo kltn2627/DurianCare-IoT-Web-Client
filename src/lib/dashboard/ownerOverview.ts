@@ -70,7 +70,12 @@ export function ownerStatCards(overview: OwnerOverview) {
   const soilReadings = (overview.devices ?? [])
     .map((d) => d.latestTelemetry?.soilMoisture ?? d.latestTelemetry?.soil_moisture)
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  const soilAvg = soilReadings.length ? soilReadings.reduce((a, b) => a + b, 0) / soilReadings.length : null;
+  // No measured value anywhere: fall back to the labelled simulated value the backend keeps current.
+  const estimated = soilReadings.length ? [] : (overview.devices ?? [])
+    .map((d) => d.estimatedSoilMoisture?.value)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const soilValues = soilReadings.length ? soilReadings : estimated;
+  const soilAvg = soilValues.length ? soilValues.reduce((a, b) => a + b, 0) / soilValues.length : null;
   // A station that reports but whose probe gave no value is a wiring/probe fault, not a missing sensor.
   const probeFault = (overview.devices ?? []).some((d) =>
     ["UNSTABLE", "NO_SIGNAL", "SATURATED", "UNCALIBRATED"].includes(String((d.latestTelemetry as { soilStatus?: unknown } | null)?.soilStatus ?? "")));
@@ -89,6 +94,7 @@ export function ownerStatCards(overview: OwnerOverview) {
       value: soilAvg === null ? "--" : `${Math.round(soilAvg)}%`,
       note: overview.signedOut ? signedOutNote
         : overview.devices === null ? UNAVAILABLE
+        : estimated.length ? SOIL_NOTES[statusFromSoil(soilAvg) ?? "OPTIMAL"]
         : soilAvg === null && probeFault ? "Đầu dò đất đo không ổn định — kiểm tra dây cảm biến"
         : soilAvg === null ? "Chưa có cảm biến độ ẩm đất"
         : `${SOIL_NOTES[statusFromSoil(soilAvg) ?? "OPTIMAL"]} · ${soilReadings.length} cảm biến`,
