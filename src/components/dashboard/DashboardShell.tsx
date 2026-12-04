@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { startWebPushSession } from "@/lib/push/webPush";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
@@ -249,6 +250,16 @@ export function DashboardShell({
   useEffect(() => {
     localStorage.setItem(SIDEBAR_STORAGE_KEY, String(collapsed));
   }, [collapsed]);
+
+  // Browser push, when the user turned it on: keep the token fresh and show messages that arrive in this tab.
+  useEffect(() => {
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    void startWebPushSession()
+      .then((unsubscribe) => { if (cancelled) unsubscribe(); else stop = unsubscribe; })
+      .catch(() => null);
+    return () => { cancelled = true; stop?.(); };
+  }, []);
 
   useEffect(() => {
     let active = true;
