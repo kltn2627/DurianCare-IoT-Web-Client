@@ -73,10 +73,10 @@ export function ZoneSafetySummaryCard({ summary }: Props) {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Stat label="Tổng cây" value={summary.totalTrees} color="#374151" />
-        <Stat label="Đã đánh giá" value={summary.assessedTrees} color="#6366f1" />
-        <Stat label="Khỏe mạnh" value={summary.safeTrees} color="#16a34a" />
+        <Stat label="Đã quét AI" value={summary.assessedTrees} color="#6366f1" />
+        <Stat label="Khỏe (đã quét)" value={summary.safeTrees} color="#16a34a" />
         <Stat label="Cần chú ý" value={summary.attentionTrees} color="#dc2626" />
-        <Stat label="Chưa đánh giá" value={summary.notAssessedTrees} color="#9ca3af" />
+        <Stat label="Chưa quét AI" value={summary.notAssessedTrees} color="#9ca3af" />
       </div>
 
       <p className="text-xs text-neutral-500">{summary.safetyRateLabel}</p>

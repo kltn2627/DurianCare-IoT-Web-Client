@@ -161,9 +161,9 @@ function MessageBubble({
           </p>
         )}
         <div className="mt-3 space-y-2">
-          {message.regimen.steps.map((step) => (
+          {message.regimen.steps.map((step, index) => (
             <label
-              key={step.day}
+              key={`${step.day}-${index}`}
               className="flex cursor-pointer gap-3 rounded-xl border border-neutral-200 bg-white p-3 hover:bg-[#f8fbf7]"
             >
               <input
@@ -430,7 +430,7 @@ export function PhoneConnectedChatWorkspace({ role }: { role: WorkspaceRole }) {
   const deleteActiveConversation = async () => {
     if (!activeConversation) return;
     const confirmed = window.confirm(
-      "Xoa cuoc tro chuyen nay cho ca nong ho va ky su? Tin nhan cu se bi xoa, nhung ket noi van duoc giu de tao phong moi.",
+      "Xóa cuộc trò chuyện này cho cả nông hộ và kỹ sư? Tin nhắn cũ sẽ bị xóa, nhưng kết nối vẫn được giữ để tạo phòng mới.",
     );
     if (!confirmed) return;
 
@@ -448,7 +448,7 @@ export function PhoneConnectedChatWorkspace({ role }: { role: WorkspaceRole }) {
       setError(
         deleteError instanceof Error
           ? deleteError.message
-          : "Khong the xoa cuoc tro chuyen.",
+          : "Không thể xóa cuộc trò chuyện.",
       );
     } finally {
       setBusy(false);
@@ -471,7 +471,7 @@ export function PhoneConnectedChatWorkspace({ role }: { role: WorkspaceRole }) {
       setDraft("");
       setAttachment(null);
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Gui tin that bai.");
+      setError(sendError instanceof Error ? sendError.message : "Gửi tin thất bại.");
     } finally {
       setBusy(false);
     }
@@ -739,15 +739,15 @@ export function PhoneConnectedChatWorkspace({ role }: { role: WorkspaceRole }) {
                   href="/dashboard/community?tab=connected"
                   className="inline-flex h-10 items-center justify-center rounded-xl border border-neutral-200 px-3 text-sm font-bold text-neutral-600 hover:bg-[#edf3ee] hover:text-[#2E5A44]"
                 >
-                  Ket noi
+                  Kết nối
                 </Link>
                 <button
                   type="button"
                   onClick={deleteActiveConversation}
                   disabled={busy}
                   className="grid size-9 place-items-center rounded-xl border border-red-100 bg-red-50 text-red-600 hover:bg-red-100 disabled:cursor-wait disabled:opacity-60"
-                  aria-label="Xoa cuoc tro chuyen"
-                  title="Xoa cuoc tro chuyen"
+                  aria-label="Xóa cuộc trò chuyện"
+                  title="Xóa cuộc trò chuyện"
                 >
                   <Trash2 size={15} />
                 </button>
@@ -811,7 +811,7 @@ export function PhoneConnectedChatWorkspace({ role }: { role: WorkspaceRole }) {
                       </div>
                       <div className="mt-2 max-h-44 space-y-2 overflow-y-auto pr-1 scrollbar-thin">
                         {regimenDraft.steps.map((step, index) => (
-                          <div key={step.day} className="flex gap-2">
+                          <div key={`${step.day}-${index}`} className="flex gap-2">
                             <button
                               type="button"
                               onClick={() =>
@@ -954,7 +954,7 @@ export function PhoneConnectedChatWorkspace({ role }: { role: WorkspaceRole }) {
                     type="button"
                     onClick={() => setAttachment(null)}
                     className="grid size-8 place-items-center rounded-lg text-neutral-400 hover:bg-white hover:text-red-600"
-                    aria-label="Xoa anh"
+                    aria-label="Xóa ảnh"
                   >
                     <X size={14} />
                   </button>
@@ -994,8 +994,8 @@ export function PhoneConnectedChatWorkspace({ role }: { role: WorkspaceRole }) {
                   }}
                   placeholder={
                     role === "FARMER"
-                      ? "Nhap cau hoi cho ky su..."
-                      : "Nhap huong dan cho nong dan..."
+                      ? "Nhập câu hỏi cho kỹ sư..."
+                      : "Nhập hướng dẫn cho nông dân..."
                   }
                   className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-neutral-200 bg-neutral-50 px-3 py-3 text-sm leading-relaxed text-neutral-900 outline-none focus-visible:border-[#5d806b] focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-[#2E5A4414]"
                 />
@@ -1003,7 +1003,7 @@ export function PhoneConnectedChatWorkspace({ role }: { role: WorkspaceRole }) {
                   type="submit"
                   disabled={busy || (!draft.trim() && !attachment)}
                   className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#2E5A44] text-white disabled:bg-neutral-200 disabled:text-neutral-400"
-                  aria-label="Gui tin nhan"
+                  aria-label="Gửi tin nhắn"
                 >
                   <Send size={16} />
                 </button>

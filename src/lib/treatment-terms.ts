@@ -46,6 +46,10 @@ export function translateRecommendation(value: string) {
   const replacements: Array<[RegExp, string]> = [
     [/\bBiological Control\b/gi, "Biện pháp sinh học"],
     [/\bChemical Control\b/gi, "Biện pháp hóa học"],
+    // Section prefixes repeat the heading the item is already listed under.
+    [/^\s*(?:Biological|Chemical|Cultural|Prevention)\s*:\s*/i, ""],
+    [/nhãn durian/gi, "nhãn thuốc đăng ký cho sầu riêng"],
+    [/\bdurian\b/gi, "sầu riêng"],
     [/\bIntegrated Pest Management\b/gi, "Quản lý dịch hại tổng hợp"],
     [/\bRecommended Action\b/gi, "Khuyến nghị"],
     [/\bRecommendation\b/gi, "Khuyến nghị"],
@@ -160,7 +164,12 @@ export function translateRecommendation(value: string) {
     [/\bEuropean Union\b/gi, "Liên minh Châu Âu (EU)"],
   ];
 
-  const translated = replacements.reduce((current, [pattern, replacement]) => current.replace(pattern, replacement), value);
+  // `\b` only knows ASCII letters, so /\bPHI\b/i also matched "phi" inside "phiên" ("luân phiên" became
+  // "luân Thời gian cách ly an toànên"). Rewrite each boundary as a Unicode letter/digit boundary.
+  const translated = replacements.reduce(
+    (current, [pattern, replacement]) => current.replace(unicodeWordPattern(pattern), replacement),
+    value,
+  );
   const cleaned = cleanupTranslatedText(translated);
 
   if (shouldFallbackToVietnamese(cleaned)) {
@@ -168,6 +177,23 @@ export function translateRecommendation(value: string) {
   }
 
   return cleaned;
+}
+
+const unicodePatternCache = new Map<RegExp, RegExp>();
+
+function unicodeWordPattern(pattern: RegExp) {
+  const cached = unicodePatternCache.get(pattern);
+  if (cached) return cached;
+  let source = pattern.source;
+  if (source.includes("\\b")) {
+    source = source
+      .replace(/^\\b/, "(?<![\\p{L}\\p{N}_])")
+      .replace(/\\b/g, "(?![\\p{L}\\p{N}_])");
+  }
+  const flags = pattern.flags.includes("u") ? pattern.flags : `${pattern.flags}u`;
+  const compiled = new RegExp(source, flags);
+  unicodePatternCache.set(pattern, compiled);
+  return compiled;
 }
 
 function normalizeDays(value?: number | string | null) {
