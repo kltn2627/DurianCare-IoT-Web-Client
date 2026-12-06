@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/auth/client";
+import { captureImageSrc } from "@/lib/camera/imageSrc";
 import type {
   AssignTreeInput,
   CameraCapture,
@@ -124,6 +125,29 @@ export const cameraClient = {
       if (options.isCancelled?.() || Date.now() >= deadline) return { ...command, status: "EXPIRED" };
       await new Promise((resolve) => setTimeout(resolve, interval));
     }
+  },
+
+  /**
+   * Takes a full-size photo for AI diagnosis and returns its blob URL (caller revokes it). The live view and
+   * the snapshot are small 320x240 frames, too small for the leaf detector, so diagnosis never uses them.
+   */
+  captureFullFrameBlob: async (deviceId: string): Promise<string> => {
+    const result = await cameraClient.captureNow(deviceId);
+    let capture = result.kind === "capture" ? result.capture : null;
+    if (result.kind === "queued") {
+      const command = await cameraClient.waitForCommand(deviceId, result.command.id);
+      if (command.status !== "COMPLETED" || !command.capture) {
+        throw new CameraApiError(command.status === "FAILED"
+          ? `Camera không chụp được ảnh (${command.error ?? "lỗi không rõ"}).`
+          : "Camera chưa gửi ảnh trong thời gian chờ (Wi-Fi yếu hoặc camera bận). Thử lại sau.", 504);
+      }
+      capture = command.capture;
+    }
+    const src = captureImageSrc(capture?.image_url);
+    if (!src) throw new CameraApiError("Không tải được ảnh vừa chụp", 502);
+    const response = await fetch(src, { cache: "no-store" });
+    if (!response.ok) throw new CameraApiError("Không tải được ảnh vừa chụp", response.status);
+    return URL.createObjectURL(await response.blob());
   },
 
   // Returns a blob URL for use in <img src={}> — caller is responsible for revoking it.

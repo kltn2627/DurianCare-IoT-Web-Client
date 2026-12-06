@@ -34,7 +34,7 @@ import type {
   PredictionSource,
   ReferenceSourceSummary,
 } from "@/lib/ai/types";
-import { cameraClient } from "@/lib/camera/client";
+import { CameraApiError, cameraClient } from "@/lib/camera/client";
 import { diseaseLabels, getDiseaseAlertMessage, getDiseaseCategory } from "@/lib/labels";
 import { translateRecommendation } from "@/lib/treatment-terms";
 import { treeClient } from "@/lib/trees/client";
@@ -247,8 +247,8 @@ export function DiseaseDiagnosisWorkspace({ treeId = null, treeCode = null }: { 
 
     let snapshotBlobUrl: string | null = null;
     try {
-      // 1. Pull a live JPEG from the camera proxy
-      snapshotBlobUrl = await cameraClient.fetchSnapshotBlob(deviceId.trim());
+      // 1. Take a full-size photo (the live frame is too small for the leaf detector)
+      snapshotBlobUrl = await cameraClient.captureFullFrameBlob(deviceId.trim());
 
       // 2. Convert blob URL → ArrayBuffer → File (so predictLeafDisease can send it as FormData)
       const imageResp = await fetch(snapshotBlobUrl);
@@ -1004,6 +1004,42 @@ function Esp32LivePreview({
   const inFlightRef = useRef(false);
   const blobUrlRef  = useRef<string | null>(null);
 
+  // Real-time MJPEG stream (camera firmware >= 3.1.0), the same view as the IoT camera page. Snapshots keep
+  // refreshing underneath until the stream's first frame arrives, and stay as the fallback for old firmware.
+  const [streamUrl, setStreamUrl]       = useState<string | null>(null);
+  const [streamLoaded, setStreamLoaded] = useState(false);
+  const [streamRetry, setStreamRetry]   = useState(0);
+  const [liveUnsupported, setLiveUnsupported] = useState(false);
+  const streamLoadedRef = useRef(false);
+  useEffect(() => { streamLoadedRef.current = streamLoaded; }, [streamLoaded]);
+  useEffect(() => { setLiveUnsupported(false); }, [deviceId]);
+  useEffect(() => {
+    if (paused || disabled || !deviceId || liveUnsupported) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let opened = false;
+    const renew = async () => {
+      try {
+        const live = await cameraClient.startLive(deviceId);
+        if (cancelled) return;
+        // Renewal only extends the session: keep the open stream (a new src would reconnect).
+        if (!opened) { setStreamUrl(live.streamUrl); opened = true; }
+        timer = setTimeout(() => void renew(), live.renewAfterMs);
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof CameraApiError && err.status === 409) { setLiveUnsupported(true); return; }
+        timer = setTimeout(() => void renew(), 10_000);
+      }
+    };
+    void renew();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      setStreamUrl(null);
+      setStreamLoaded(false);
+    };
+  }, [deviceId, paused, disabled, liveUnsupported, streamRetry]);
+
   // Notify parent when camera error state changes
   useEffect(() => { onCameraError(error !== null); }, [error, onCameraError]);
 
@@ -1028,7 +1064,7 @@ function Esp32LivePreview({
   }, []);
 
   const fetchFrame = useCallback(async () => {
-    if (inFlightRef.current) return;
+    if (inFlightRef.current || streamLoadedRef.current) return;
     inFlightRef.current = true;
     try {
       const url = await cameraClient.fetchSnapshotBlob(deviceId);
@@ -1073,6 +1109,23 @@ function Esp32LivePreview({
         {/* Frame image */}
         {liveUrl ? (
           <img src={liveUrl} alt="ESP32-CAM live" className="h-full w-full object-cover" />
+        ) : null}
+
+        {/* Real-time stream over the snapshot: until its first frame arrives, the snapshot stays visible. */}
+        {streamUrl && !paused && !disabled ? (
+          <img
+            key={streamUrl}
+            src={streamUrl}
+            alt="ESP32-CAM trực tiếp"
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity ${streamLoaded ? "opacity-100" : "opacity-0"}`}
+            onLoad={() => { setStreamLoaded(true); setError(null); setInit(false); setLastAt(Date.now()); }}
+            onError={() => {
+              // Stream closed (camera idle, token expired, network): reopen with a fresh token.
+              setStreamLoaded(false);
+              setStreamUrl(null);
+              setTimeout(() => setStreamRetry((n) => n + 1), 3_000);
+            }}
+          />
         ) : null}
 
         {/* Initialising shimmer */}
