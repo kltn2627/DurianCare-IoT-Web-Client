@@ -75,6 +75,10 @@ function CaptureBadge({ type }: { type: "MANUAL" | "SCHEDULED" }) {
   );
 }
 
+// The AI service rejects photos with no durian leaf; the IoT service stores that reason in notes.
+const NO_LEAF_DETECTED = "NO_LEAF_DETECTED";
+const NO_LEAF_MESSAGE = "Không thấy lá sầu riêng trong ảnh. Đưa lá vào giữa khung hình rồi chụp lại.";
+
 // Badge overlaid on gallery thumbnails
 function DiseaseBadge({ capture }: { capture: CameraCapture }) {
   const { ai_status, disease_detected, confidence_score, diagnosis_result } = capture;
@@ -90,7 +94,7 @@ function DiseaseBadge({ capture }: { capture: CameraCapture }) {
   if (ai_status === "FAILED") {
     return (
       <span className="absolute bottom-0 inset-x-0 bg-gray-500/80 py-1 text-center text-[9px] font-bold text-white">
-        Lỗi AI
+        {capture.notes === NO_LEAF_DETECTED ? "Không thấy lá" : "Lỗi AI"}
       </span>
     );
   }
@@ -131,7 +135,7 @@ function CaptureResultBanner({
     return (
       <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[12px] text-amber-700">
         <AlertTriangle size={14} className="shrink-0" />
-        Đã lưu ảnh — AI không phân tích được.
+        {capture.notes === NO_LEAF_DETECTED ? NO_LEAF_MESSAGE : "Đã lưu ảnh — AI không phân tích được."}
         <button onClick={onViewDetails} className="ml-auto underline">Xem ảnh</button>
       </div>
     );
@@ -159,8 +163,9 @@ function CaptureResultBanner({
 }
 
 // Full AI diagnosis display — shown in the enlarged modal
-function DiagnosisCard({ diag, aiStatus, diseaseDetected, confidenceScore }: {
+function DiagnosisCard({ diag, aiStatus, diseaseDetected, confidenceScore, notes }: {
   diag: AiDiagnosisResult | null;
+  notes?: string | null;
   aiStatus: AiStatus | null;
   diseaseDetected: string | null;
   confidenceScore: number | null;
@@ -180,7 +185,7 @@ function DiagnosisCard({ diag, aiStatus, diseaseDetected, confidenceScore }: {
     return (
       <div className="flex items-center gap-3 border-t border-[#e8ece7] p-4 text-[13px] text-gray-500">
         <AlertCircle size={16} className="shrink-0" />
-        Phân tích AI thất bại. Vui lòng thử chụp lại.
+        {notes === NO_LEAF_DETECTED ? NO_LEAF_MESSAGE : "Phân tích AI thất bại. Vui lòng thử chụp lại."}
       </div>
     );
   }
@@ -1089,6 +1094,7 @@ export function CameraSection() {
               aiStatus={enlarged.ai_status}
               diseaseDetected={enlarged.disease_detected}
               confidenceScore={enlarged.confidence_score}
+              notes={enlarged.notes}
             />
 
             {/* Notes fallback */}

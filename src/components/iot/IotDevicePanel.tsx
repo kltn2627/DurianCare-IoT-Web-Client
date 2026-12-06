@@ -26,7 +26,8 @@ const SEVERITY_TONE: Record<string, string> = {
   WARNING: "border-amber-200 bg-amber-50 text-amber-900",
   INFO: "border-sky-200 bg-sky-50 text-sky-900",
 };
-const METRICS: IotMetric[] = ["TEMPERATURE", "HUMIDITY", "SOIL_MOISTURE", "LIGHT"];
+// The sensor station has no light sensor, so light is not shown or configurable.
+const METRICS: IotMetric[] = ["TEMPERATURE", "HUMIDITY", "SOIL_MOISTURE"];
 const UNITS: Record<IotMetric, string> = { TEMPERATURE: "°C", HUMIDITY: "%", SOIL_MOISTURE: "%", LIGHT: "" };
 
 function when(value: string | null | undefined) {
@@ -95,8 +96,8 @@ export function IotDevicePanel({ deviceId }: { deviceId: string }) {
         <Info label="Khu canh tác" value={device.cultivationAreaId ?? "Cả trang trại"} />
         <Info label="Kích hoạt lúc" value={when(device.claimedAt)} />
       </dl>
-      {latest ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {([["Nhiệt độ", latest.temperature], ["Độ ẩm KK", latest.humidity], ["Độ ẩm đất", latest.soilMoisture], ["Ánh sáng", latest.light]] as const).map(([label, metric]) => (
+      {latest ? <div className="grid grid-cols-3 gap-2">
+        {([["Nhiệt độ", latest.temperature], ["Độ ẩm KK", latest.humidity], ["Độ ẩm đất", latest.soilMoisture]] as const).map(([label, metric]) => (
           <div key={label} className="rounded-xl bg-[#f6f8f5] p-3">
             <p className="text-[11px] font-bold text-neutral-500">{label}</p>
             {label === "Độ ẩm đất" && !metric && latest.soilMoistureEstimated ? <>
