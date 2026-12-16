@@ -1,13 +1,12 @@
 "use client";
 
-import { soilSensorNote } from "@/lib/iot/soil";
+import { approximateSoilNote, approximateSoilPercent, soilSensorNote } from "@/lib/iot/soil";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BellRing, Check, Cpu, LoaderCircle, Plus, RefreshCw, Save, Settings2, SlidersHorizontal, Trash2 } from "lucide-react";
+import { BellRing, Check, Cpu, LoaderCircle, RefreshCw, Save, Settings2, SlidersHorizontal } from "lucide-react";
 import type { IotAlert } from "@/lib/iot/types";
 import {
-  ALERT_TYPE_LABELS, DELIVERY_LABELS, METRIC_LABELS, SEVERITY_LABELS, iotLifecycleClient, lifecycleErrorMessage,
-  validateRuleForm,
-  type IotAlertRule, type IotDefaultRule, type IotDeviceConfig, type IotDeviceDetail, type IotMetric, type IotSeverity,
+  ALERT_TYPE_LABELS, DELIVERY_LABELS, METRIC_LABELS, iotLifecycleClient, lifecycleErrorMessage,
+  type IotDefaultRule, type IotDeviceConfig, type IotDeviceDetail, type IotMetric,
 } from "@/lib/iot/lifecycle";
 
 const CONNECTIVITY: Record<string, { label: string; tone: string }> = {
@@ -40,23 +39,22 @@ export function IotDevicePanel({ deviceId }: { deviceId: string }) {
   const [device, setDevice] = useState<IotDeviceDetail | null>(null);
   const [alerts, setAlerts] = useState<IotAlert[]>([]);
   const [config, setConfig] = useState<IotDeviceConfig | null>(null);
-  const [rules, setRules] = useState<IotAlertRule[]>([]);
   const [defaults, setDefaults] = useState<IotDefaultRule[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    setError(null);
+  const load = useCallback(async (options: { silent?: boolean } = {}) => {
+    if (!options.silent) setError(null);
     try {
       const [detail, cfg] = await Promise.all([iotLifecycleClient.getDevice(deviceId), iotLifecycleClient.getConfig(deviceId)]);
       setDevice(detail.device);
       setAlerts(detail.openAlerts ?? []);
       setConfig(cfg.config);
       const ruleList = await iotLifecycleClient.listRules(detail.device.farmId, detail.device.cultivationAreaId);
-      setRules(ruleList.rules.filter((r) => !r.deviceId || r.deviceId === detail.device.id));
       setDefaults(ruleList.defaults);
     } catch (cause) {
-      setError(lifecycleErrorMessage(cause, "Không thể tải chi tiết thiết bị."));
+      // A failed background refresh keeps the last values on screen; the next one tries again.
+      if (!options.silent) setError(lifecycleErrorMessage(cause, "Không thể tải chi tiết thiết bị."));
     } finally {
       setLoading(false);
     }
@@ -68,6 +66,15 @@ export function IotDevicePanel({ deviceId }: { deviceId: string }) {
     return () => { active = false; };
   }, [load]);
 
+  // Live values, and faster while a saved configuration is still on its way to the device.
+  const configPending = config?.deliveryStatus === "PENDING" || config?.deliveryStatus === "DELIVERED";
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load({ silent: true });
+    }, configPending ? 3000 : 15000);
+    return () => window.clearInterval(timer);
+  }, [load, configPending]);
+
   if (loading) return <p className="mt-6 flex items-center gap-2 text-sm text-neutral-500"><LoaderCircle size={16} className="animate-spin" />Đang tải thiết bị…</p>;
   if (error || !device) {
     return <p role="alert" className="mt-6 flex items-center gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
@@ -78,6 +85,7 @@ export function IotDevicePanel({ deviceId }: { deviceId: string }) {
 
   const status = CONNECTIVITY[device.connectivityStatus ?? "UNKNOWN"] ?? CONNECTIVITY.UNKNOWN;
   const latest = device.latestByMetric;
+  const approximateSoil = approximateSoilPercent(latest?.soilSensor?.status, latest?.soilSensor?.raw);
   return <section className="mt-8 grid gap-6 xl:grid-cols-2">
     <div className="space-y-4 rounded-2xl border border-[#edf1ec] bg-white p-5">
       <h3 className="flex items-center gap-2 text-[13px] font-bold text-[#263a2f]"><Cpu size={16} />THIẾT BỊ</h3>
@@ -100,9 +108,12 @@ export function IotDevicePanel({ deviceId }: { deviceId: string }) {
         {([["Nhiệt độ", latest.temperature], ["Độ ẩm KK", latest.humidity], ["Độ ẩm đất", latest.soilMoisture]] as const).map(([label, metric]) => (
           <div key={label} className="rounded-xl bg-[#f6f8f5] p-3">
             <p className="text-[11px] font-bold text-neutral-500">{label}</p>
-            {label === "Độ ẩm đất" && !metric && latest.soilMoistureEstimated ? <>
+            {label === "Độ ẩm đất" && !metric && approximateSoil !== null ? <>
+              <p className="text-lg font-extrabold text-neutral-900">{approximateSoil}%</p>
+              <p className="text-[11px] text-neutral-400">{approximateSoilNote(approximateSoil)} · {when(latest.soilSensor?.measuredAt ?? null)}</p>
+            </> : label === "Độ ẩm đất" && !metric && latest.soilMoistureEstimated ? <>
               <p className="text-lg font-extrabold text-neutral-900">{latest.soilMoistureEstimated.value}%</p>
-              <p className="text-[11px] font-semibold text-[#4b9666]">Ổn định · {when(latest.soilMoistureEstimated.measuredAt)}</p>
+              <p className="text-[11px] font-semibold text-[#4b9666]">Mô phỏng · {when(latest.soilMoistureEstimated.measuredAt)}</p>
             </> : label === "Độ ẩm đất" && !metric && soilSensorNote(latest.soilSensor?.status) ? <>
               <p className="text-sm font-bold text-amber-800">{soilSensorNote(latest.soilSensor?.status)}</p>
               <p className="text-[11px] text-neutral-400">Raw {latest.soilSensor?.raw ?? "—"} · {when(latest.soilSensor?.measuredAt ?? null)}</p>
@@ -113,11 +124,11 @@ export function IotDevicePanel({ deviceId }: { deviceId: string }) {
           </div>
         ))}
       </div> : null}
-      <OpenAlerts alerts={alerts} onChanged={load} />
+      <OpenAlerts alerts={alerts} onChanged={() => void load()} />
     </div>
     <div className="space-y-6">
       {config ? <ConfigForm deviceId={device.id} config={config} onSaved={setConfig} /> : null}
-      <RulesEditor device={device} rules={rules} defaults={defaults} onChanged={load} />
+      <FixedThresholds defaults={defaults} />
     </div>
   </section>;
 }
@@ -163,6 +174,7 @@ function ConfigForm({ deviceId, config, onSaved }: { deviceId: string; config: I
   const [alertsEnabled, setAlertsEnabled] = useState(config.alertsEnabled);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const inFlight = useRef(false);
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -172,7 +184,8 @@ function ConfigForm({ deviceId, config, onSaved }: { deviceId: string; config: I
     inFlight.current = true;
     setBusy(true);
     setError(null);
-    try { onSaved((await iotLifecycleClient.saveConfig(deviceId, { publishIntervalSeconds: seconds, alertsEnabled })).config); }
+    setSaved(false);
+    try { onSaved((await iotLifecycleClient.saveConfig(deviceId, { publishIntervalSeconds: seconds, alertsEnabled })).config); setSaved(true); }
     catch (cause) { setError(lifecycleErrorMessage(cause, "Không thể lưu cấu hình.")); }
     finally { inFlight.current = false; setBusy(false); }
   }
@@ -185,89 +198,32 @@ function ConfigForm({ deviceId, config, onSaved }: { deviceId: string; config: I
     <p className="text-xs text-neutral-600">
       Trạng thái: <b>{DELIVERY_LABELS[config.deliveryStatus]}</b>
       {config.configVersion ? ` · phiên bản ${config.configVersion}` : ""}
-      {config.appliedAt ? ` · áp dụng lúc ${when(config.appliedAt)}` : ""}
+      {config.deliveryStatus === "APPLIED" && config.appliedAt ? ` · áp dụng lúc ${when(config.appliedAt)}` : ""}
     </p>
     {!config.deviceSupportsRemoteConfig ? <p className="text-xs text-neutral-500">Loại thiết bị này không nhận cấu hình từ xa.</p> : null}
     {error ? <p role="alert" className="text-xs font-semibold text-red-700">{error}</p> : null}
+    {saved && config.deviceSupportsRemoteConfig ? <p role="status" className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${config.deliveryStatus === "APPLIED" ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-900"}`}>
+      {config.deliveryStatus === "APPLIED"
+        ? <><Check size={14} />Đã lưu. Thiết bị đang dùng cấu hình này.</>
+        : <><LoaderCircle size={14} className="animate-spin" />Đã lưu. Đang gửi tới thiết bị, thường mất 1–2 chu kỳ gửi…</>}
+    </p> : null}
     <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
       {busy ? <LoaderCircle size={14} className="animate-spin" /> : <Save size={14} />}Lưu cấu hình</button>
   </form>;
 }
 
-function RulesEditor({ device, rules, defaults, onChanged }: {
-  device: IotDeviceDetail; rules: IotAlertRule[]; defaults: IotDefaultRule[]; onChanged: () => void;
-}) {
-  const [metric, setMetric] = useState<IotMetric>("SOIL_MOISTURE");
-  const [minValue, setMinValue] = useState("");
-  const [maxValue, setMaxValue] = useState("");
-  const [hysteresis, setHysteresis] = useState("0");
-  const [severity, setSeverity] = useState<IotSeverity>("WARNING");
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const num = (text: string) => (text.trim() === "" ? null : Number(text));
-
-  async function run(key: string, work: () => Promise<unknown>) {
-    if (busy) return;
-    setBusy(key);
-    setError(null);
-    try { await work(); onChanged(); }
-    catch (cause) { setError(lifecycleErrorMessage(cause, "Không thể cập nhật ngưỡng cảnh báo.")); }
-    finally { setBusy(null); }
-  }
-
-  function add(event: React.FormEvent) {
-    event.preventDefault();
-    const min = num(minValue);
-    const max = num(maxValue);
-    const band = Number(hysteresis || 0);
-    const invalid = validateRuleForm(metric, min, max, band);
-    if (invalid) return setError(invalid);
-    void run("add", async () => {
-      await iotLifecycleClient.createRule({ farmId: device.farmId, cultivationAreaId: device.cultivationAreaId, deviceId: null,
-        metric, minValue: min, maxValue: max, hysteresis: band, severity, notify: true });
-      setMinValue(""); setMaxValue(""); setHysteresis("0");
-    });
-  }
-
-  const scopeLabel = (rule: IotAlertRule) => rule.scope === "DEVICE" ? "Thiết bị" : rule.scope === "ZONE" ? "Khu" : "Trang trại";
-  const range = (min: number | null, max: number | null, unit: string) =>
-    [min !== null ? `≥ ${min}${unit}` : null, max !== null ? `≤ ${max}${unit}` : null].filter(Boolean).join(" và ") || "—";
-
+/** The same fixed thresholds apply to every farm (service configuration). */
+function FixedThresholds({ defaults }: { defaults: IotDefaultRule[] }) {
   return <div className="space-y-3 rounded-2xl border border-[#edf1ec] bg-white p-5">
     <h3 className="flex items-center gap-2 text-[13px] font-bold text-[#263a2f]"><SlidersHorizontal size={16} />NGƯỠNG CẢNH BÁO</h3>
     <ul className="space-y-2 text-sm">
       {METRICS.map((m) => {
-        const own = rules.filter((r) => r.metric === m);
-        const fallback = defaults.find((d) => d.metric === m);
-        if (own.length === 0) {
-          return <li key={m} className="flex justify-between gap-2 rounded-lg bg-[#f6f8f5] px-3 py-2">
-            <span className="font-semibold">{METRIC_LABELS[m]}</span>
-            <span className="text-neutral-500">{fallback ? `Mặc định: ${range(fallback.minValue, fallback.maxValue, UNITS[m])}` : "Chưa đặt ngưỡng"}</span>
-          </li>;
-        }
-        return own.map((rule) => <li key={rule.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-200 px-3 py-2">
-          <span><b>{METRIC_LABELS[m]}</b> · {range(rule.minValue, rule.maxValue, UNITS[m])}
-            <span className="text-neutral-500"> · {scopeLabel(rule)} · {SEVERITY_LABELS[rule.severity]}{rule.hysteresis ? ` · đệm ${rule.hysteresis}` : ""}</span></span>
-          <span className="flex items-center gap-2">
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={rule.enabled} disabled={busy !== null}
-              onChange={(e) => void run(rule.id, () => iotLifecycleClient.updateRule(rule.id, { enabled: e.target.checked }))} />Bật</label>
-            <button type="button" aria-label="Xóa ngưỡng" disabled={busy !== null} onClick={() => void run(rule.id, () => iotLifecycleClient.deleteRule(rule.id))}
-              className="rounded p-1 text-red-700 disabled:opacity-50"><Trash2 size={14} /></button>
-          </span>
-        </li>);
+        const rule = defaults.find((d) => d.metric === m);
+        return <li key={m} className="flex justify-between gap-2 rounded-lg bg-[#f6f8f5] px-3 py-2">
+          <span className="font-semibold">{METRIC_LABELS[m]}</span>
+          <span className="text-neutral-500">{rule ? `${rule.minValue ?? "—"} – ${rule.maxValue ?? "—"} ${UNITS[m]}` : "—"}</span>
+        </li>;
       })}
     </ul>
-    <form onSubmit={add} className="grid gap-2 sm:grid-cols-6 sm:items-end">
-      <label className="text-xs font-medium sm:col-span-2">Chỉ số<select value={metric} onChange={(e) => setMetric(e.target.value as IotMetric)} className="mt-1 block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2">
-        {METRICS.map((m) => <option key={m} value={m}>{METRIC_LABELS[m]}</option>)}</select></label>
-      <label className="text-xs font-medium">Thấp<input inputMode="decimal" value={minValue} onChange={(e) => setMinValue(e.target.value)} className="mt-1 block h-9 w-full rounded-lg border border-neutral-300 px-2" /></label>
-      <label className="text-xs font-medium">Cao<input inputMode="decimal" value={maxValue} onChange={(e) => setMaxValue(e.target.value)} className="mt-1 block h-9 w-full rounded-lg border border-neutral-300 px-2" /></label>
-      <label className="text-xs font-medium">Vùng đệm<input inputMode="decimal" value={hysteresis} onChange={(e) => setHysteresis(e.target.value)} className="mt-1 block h-9 w-full rounded-lg border border-neutral-300 px-2" /></label>
-      <label className="text-xs font-medium">Mức<select value={severity} onChange={(e) => setSeverity(e.target.value as IotSeverity)} className="mt-1 block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2">
-        {(["INFO", "WARNING", "CRITICAL"] as IotSeverity[]).map((s) => <option key={s} value={s}>{SEVERITY_LABELS[s]}</option>)}</select></label>
-      <button type="submit" disabled={busy !== null} className="inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-emerald-800 px-3 text-sm font-semibold text-white disabled:opacity-50 sm:col-span-6 sm:w-fit">
-        {busy === "add" ? <LoaderCircle size={14} className="animate-spin" /> : <Plus size={14} />}Thêm ngưỡng cho {device.cultivationAreaId ? "khu này" : "trang trại"}</button>
-    </form>
-    {error ? <p role="alert" className="text-xs font-semibold text-red-700">{error}</p> : null}
   </div>;
 }

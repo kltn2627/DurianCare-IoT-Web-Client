@@ -1,3 +1,4 @@
+import { approximateSoilPercent } from "@/lib/iot/soil";
 import { statusFromSoil } from "@/lib/iot/client";
 import { stationStat, summarizeIotDevices, type IotSummary } from "@/lib/iot/summary";
 import type { IotAlertListResponse, IotDevice, IotDeviceListResponse } from "@/lib/iot/types";
@@ -68,7 +69,8 @@ const UNAVAILABLE = "Không tải được dữ liệu";
 export function ownerStatCards(overview: OwnerOverview) {
   const signedOutNote = "Đăng nhập để xem";
   const soilReadings = (overview.devices ?? [])
-    .map((d) => d.latestTelemetry?.soilMoisture ?? d.latestTelemetry?.soil_moisture)
+    .map((d) => d.latestTelemetry?.soilMoisture ?? d.latestTelemetry?.soil_moisture
+      ?? approximateSoilPercent(d.latestTelemetry?.soilStatus, d.latestTelemetry?.soilRaw))
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   // No measured value anywhere: fall back to the labelled simulated value the backend keeps current.
   const estimated = soilReadings.length ? [] : (overview.devices ?? [])

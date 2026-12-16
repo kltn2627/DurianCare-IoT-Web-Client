@@ -98,6 +98,8 @@ export type IotTelemetryBucket = {
   humidity: number | null;
   light: number | null;
   soilMoisture: number | null;
+  /** Average raw signal while the probe has no calibration. */
+  soilRaw?: number | null;
   soilStatusCounts: { DRY_WARNING: number; OPTIMAL: number; WET_WARNING: number };
   source: "DEVICE" | "SYNTHETIC_BACKFILL";
   temperature: number | null;

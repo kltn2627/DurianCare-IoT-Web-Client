@@ -1,5 +1,5 @@
 import { cameraStatusView, snapshotDelayMs } from "@/lib/camera/status";
-import { soilSensorNote } from "@/lib/iot/soil";
+import { approximateSoilPercent, soilSensorNote } from "@/lib/iot/soil";
 import { normalizeTelemetry } from "@/lib/iot/client";
 import { notificationSource, notificationTypeLabel } from "@/lib/notification/presentation";
 
@@ -36,6 +36,14 @@ describe("soil sensor validity", () => {
     expect(soilSensorNote("UNCALIBRATED")).toBe("Chưa hiệu chuẩn");
     expect(soilSensorNote("NO_SIGNAL")).toContain("Không có tín hiệu");
     expect(soilSensorNote("SOMETHING_NEW")).toBe("Không có dữ liệu hợp lệ");
+    expect(approximateSoilPercent("UNCALIBRATED", 3397)).toBe(0);
+    expect(approximateSoilPercent("UNCALIBRATED", 2295)).toBe(50);
+    expect(approximateSoilPercent("UNCALIBRATED", 1100)).toBe(100);
+    expect(approximateSoilPercent("UNCALIBRATED", null)).toBeNull();
+    expect(approximateSoilPercent("NO_SIGNAL", 0)).toBeNull();
+    expect(approximateSoilPercent("OK", 2000)).toBeNull();
+    expect(normalizeTelemetry({ deviceUid: "esp32-01", soilMoisture: null, soilRaw: 2295, soilStatus: "UNCALIBRATED" }))
+      .toMatchObject({ soilMoisture: 50, status: "DRY_WARNING" });
   });
 
   it("keeps the probe verdict through normalization and never invents a percentage", () => {

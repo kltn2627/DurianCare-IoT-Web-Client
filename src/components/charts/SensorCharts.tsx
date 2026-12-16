@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ESTIMATED_SOIL_NOTE, soilSensorNote } from "@/lib/iot/soil";
+import { approximateSoilNote, ESTIMATED_SOIL_NOTE, soilSensorNote } from "@/lib/iot/soil";
 import { SensorAiAnalysis } from "@/components/charts/SensorAiAnalysis";
 import { Activity, Droplets, RefreshCw, SunMedium, ThermometerSun } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -246,7 +246,11 @@ export function SensorCharts() {
         <GaugeCard icon={Droplets} label="Độ ẩm không khí" max={100} min={0} unit="%" value={latest?.humidity ?? latest?.air_humidity ?? null} />
         {(() => {
           const measured = latest?.soilMoisture ?? latest?.soil_moisture ?? null;
-          // No valid probe value: show the labelled simulated value the backend keeps current.
+          // Working but uncalibrated probe: the client derives the percentage from its real signal.
+          if (measured !== null && latest?.soilStatus === "UNCALIBRATED") {
+            return <GaugeCard icon={SunMedium} label="Độ ẩm đất" max={100} min={0} unit="%" value={measured} note={approximateSoilNote(measured)} noteTone="ok" />;
+          }
+          // Demo mode of the backend only: a labelled simulated value.
           const useEstimate = measured === null && estimatedSoil !== null;
           return <GaugeCard icon={SunMedium} label="Độ ẩm đất" max={100} min={0} unit="%"
             value={useEstimate ? estimatedSoil.value : measured}
@@ -486,7 +490,7 @@ function GaugeCard({
             ? <span className={`mt-1 block text-[12px] font-semibold ${noteTone === "ok" ? "text-[#4b9666]" : "text-amber-800"}`}>{note}</span> : null}
         </div>
         <div
-          className="grid size-20 place-items-center rounded-full"
+          className="grid size-20 shrink-0 place-items-center rounded-full"
           style={{ background: `conic-gradient(${color} ${percent * 3.6}deg, #edf1ec 0deg)` }}
         >
           <div className="grid size-14 place-items-center rounded-full bg-white text-[12px] font-extrabold text-[#536259]">
