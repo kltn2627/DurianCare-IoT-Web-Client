@@ -1,3 +1,4 @@
+import { approximateSoilPercent } from "./soil";
 import type {
   IotDevice,
   IotAlertListResponse,
@@ -27,7 +28,8 @@ async function iotRequest<T>(path: string, init?: RequestInit) {
 export function normalizeTelemetry(reading: Partial<IotTelemetryReading> | null | undefined): IotTelemetryReading | null {
   if (!reading) return null;
   const humidity = reading.humidity ?? reading.air_humidity ?? null;
-  const soilMoisture = reading.soilMoisture ?? reading.soil_moisture ?? null;
+  const soilMoisture = reading.soilMoisture ?? reading.soil_moisture
+    ?? (reading.source === "SYNTHETIC_BACKFILL" ? null : approximateSoilPercent(reading.soilStatus, reading.soilRaw));
   return {
     device_id: reading.device_id,
     deviceUid: reading.deviceUid ?? reading.device_id ?? "",
@@ -68,6 +70,8 @@ function normalizeBuckets(response: IotTelemetryBucketResponse): IotTelemetryBuc
     // Anything not explicitly DEVICE is treated as simulated so it is never shown as a measurement.
     buckets: response.buckets.map((bucket): IotTelemetryBucket => ({
       ...bucket,
+      soilMoisture: bucket.soilMoisture
+        ?? (bucket.source === "DEVICE" ? approximateSoilPercent("UNCALIBRATED", bucket.soilRaw) : null),
       source: bucket.source === "DEVICE" ? "DEVICE" : "SYNTHETIC_BACKFILL",
     })),
   };
