@@ -1,4 +1,6 @@
 import { apiFetch } from "@/lib/auth/client";
+import { cameraClient } from "@/lib/camera/client";
+import { iotClient } from "@/lib/iot/client";
 import type {
   BatchStatus,
   Chemical,
@@ -26,6 +28,20 @@ async function publicFetch<T>(path: string): Promise<T> {
   const json = text ? JSON.parse(text) : null;
   if (!res.ok) throw new Error(json?.error ?? "Not found");
   return json as T;
+}
+
+export type ExportDevice = { id: string; label: string };
+
+/** Sensors and cameras of the farms the signed-in user can read; one failing list does not hide the other. */
+export async function listExportDevices(): Promise<ExportDevice[]> {
+  const [sensors, cameras] = await Promise.allSettled([iotClient.listDevices(), cameraClient.listDevices()]);
+  if (sensors.status === "rejected" && cameras.status === "rejected") throw sensors.reason;
+  return [
+    ...(sensors.status === "fulfilled" ? sensors.value.devices : [])
+      .map((d) => ({ id: d.deviceUid, label: `${d.name || d.deviceUid} (Cảm biến)` })),
+    ...(cameras.status === "fulfilled" ? cameras.value.devices : [])
+      .map((d) => ({ id: d.device_id, label: `${d.device_id} (Camera)` })),
+  ];
 }
 
 export const exportClient = {
