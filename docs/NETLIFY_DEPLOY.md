@@ -57,7 +57,7 @@ Repo vẫn liên kết với Netlify, chỉ là Netlify không tự build nữa.
 | Biến | Giá trị hiện tại | Ý nghĩa |
 |---|---|---|
 | `DURIANCARE_API_URL` | URL Cloudflare Tunnel của Gateway (cổng 8080) | Mọi route `/api/*` của Next.js proxy tới đây (server-side). |
-| `IOT_SERVICE_URL` | URL tunnel của IoT Service (3001) | Rewrite `/api/backend/v1/public/*`, `/api/backend/v1/export-assessment/*`. |
+| `IOT_SERVICE_URL` | URL tunnel của IoT Service (3001), hoặc URL của Gateway (8080) | Rewrite `/api/backend/v1/public/*` và trang truy xuất `/traceability/*`. |
 | `CHAT_SERVICE_URL` | URL tunnel của Chat Service (3002) | Proxy `/api/chat/*` (server-side). |
 | `NEXT_PUBLIC_CHAT_SOCKET_URL` | như `CHAT_SERVICE_URL` | Socket.IO chạy trên trình duyệt. |
 | `NEXT_PUBLIC_WEB_BASE_URL` | `https://duriancare.io.vn` | Gốc của link trong mã QR cây và lô xuất khẩu. |
