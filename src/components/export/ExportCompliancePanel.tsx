@@ -26,7 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { exportClient } from "@/lib/export/client";
+import { exportClient, listExportDevices, type ExportDevice } from "@/lib/export/client";
 import type {
   BatchStatus,
   Chemical,
@@ -40,11 +40,6 @@ import type {
 } from "@/lib/export/types";
 
 // ── Config ────────────────────────────────────────────────────────────────────
-
-const DEVICE_OPTIONS = [
-  { id: "esp32-01",     label: "ESP32-01 (Vườn chính)" },
-  { id: "esp32-cam-01", label: "ESP32-CAM-01 (Vườn chính)" },
-];
 
 const SEVERITY_STYLE: Record<RiskSeverity, { badge: string; row: string; icon: typeof AlertCircle }> = {
   CRITICAL: { badge: "bg-red-100 text-red-700",    row: "bg-red-50 border-red-200",    icon: ShieldAlert },
@@ -451,7 +446,8 @@ function BatchManagementSection() {
 
 export function ExportCompliancePanel() {
   // Form state
-  const [deviceId,       setDeviceId]       = useState(DEVICE_OPTIONS[0].id);
+  const [deviceId,       setDeviceId]       = useState("");
+  const [devices,        setDevices]        = useState<ExportDevice[] | null>(null);
   const [targetMarket,   setTargetMarket]   = useState<TargetMarket>("CHINA");
   const [harvestDate,    setHarvestDate]    = useState("");
   const [applications,   setApplications]  = useState<ChemicalApplication[]>([]);
@@ -473,6 +469,9 @@ export function ExportCompliancePanel() {
 
   useEffect(() => {
     exportClient.chemicals().then((r) => setChemicals(r.chemicals)).catch(() => {});
+    listExportDevices()
+      .then((list) => { setDevices(list); setDeviceId(list[0]?.id ?? ""); })
+      .catch(() => { setDevices([]); setError("Không tải được danh sách thiết bị."); });
   }, []);
 
   const addApplication = () => setApplications((a) => [
@@ -543,9 +542,11 @@ export function ExportCompliancePanel() {
           <select
             value={deviceId}
             onChange={(e) => setDeviceId(e.target.value)}
+            disabled={!devices?.length}
             className="w-full rounded-xl border border-[#dfe5de] bg-white px-3 py-2 text-[12px] outline-none"
           >
-            {DEVICE_OPTIONS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+            {!devices?.length ? <option value="">{devices ? "Chưa có thiết bị" : "Đang tải…"}</option> : null}
+            {(devices ?? []).map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
           </select>
         </div>
 
@@ -576,7 +577,7 @@ export function ExportCompliancePanel() {
         <div className="flex items-end">
           <button
             onClick={handleEvaluate}
-            disabled={loading}
+            disabled={loading || !deviceId}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2E5A44] py-2.5 text-[13px] font-semibold text-white hover:bg-[#264d3b] disabled:opacity-60"
           >
             {loading ? <><Loader2 size={15} className="animate-spin" /> Đang phân tích...</> : <><TrendingUp size={15} /> Đánh giá ngay</>}
