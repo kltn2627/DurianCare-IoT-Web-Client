@@ -564,9 +564,9 @@ export function CameraSection() {
   const [histLoading, setHistLoading] = useState(true);
   const [enlarged, setEnlarged]     = useState<CameraCapture | null>(null);
 
-  const fetchHistory = useCallback(async () => {
+  const fetchHistory = useCallback(async (quiet = false) => {
     const generation = snapshotGeneration.current;
-    setHistLoading(true);
+    if (!quiet) setHistLoading(true);
     try {
       if (!deviceId) { setHistory([]); return; }
       const result = await cameraClient.history({ device_id: deviceId, limit: 12 });
@@ -580,6 +580,22 @@ export function CameraSection() {
   }, [deviceId]);
 
   useEffect(() => { void fetchHistory(); }, [fetchHistory]);
+
+  // A capture is returned as soon as the photo arrives, the AI finishes ~10 s later: follow it in the history
+  // and show the newest copy in the result card and the dialog.
+  const newest = (capture: CameraCapture | null) => history.find((item) => item.id === capture?.id) ?? capture;
+  const shownResult = newest(captureResult);
+  const shownEnlarged = newest(enlarged);
+  const analysing = [shownResult, shownEnlarged, ...history].some((item) => item?.ai_status === "PROCESSING");
+  useEffect(() => {
+    if (!analysing) return;
+    let left = 60;  // 3 minutes, then "Tải lại" remains
+    const timer = setInterval(() => {
+      if (left-- <= 0) { clearInterval(timer); return; }
+      void fetchHistory(true);
+    }, 3_000);
+    return () => clearInterval(timer);
+  }, [analysing, fetchHistory]);
 
   // ── Schedule ──────────────────────────────────────────────────────────────
   const [schedEnabled, setSchedEnabled]   = useState(false);
@@ -854,7 +870,7 @@ export function CameraSection() {
 
             {captureResult && captureStep === "idle" && (
               <CaptureResultBanner
-                capture={captureResult}
+                capture={shownResult ?? captureResult}
                 onViewDetails={() => setEnlarged(captureResult)}
               />
             )}
@@ -1050,7 +1066,7 @@ export function CameraSection() {
       </div>
 
       {/* ── Enlarged image + diagnosis modal ── */}
-      {enlarged && (
+      {shownEnlarged && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
           onClick={() => setEnlarged(null)}
@@ -1063,11 +1079,11 @@ export function CameraSection() {
             {/* Modal header */}
             <div className="flex shrink-0 items-center justify-between border-b border-[#e8ece7] px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <CaptureBadge type={enlarged.capture_type} />
-                <span className="text-[12px] text-[#536259]">{formatTime(enlarged.captured_at)}</span>
-                {enlarged.device_id && (
+                <CaptureBadge type={shownEnlarged.capture_type} />
+                <span className="text-[12px] text-[#536259]">{formatTime(shownEnlarged.captured_at)}</span>
+                {shownEnlarged.device_id && (
                   <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-500">
-                    {enlarged.device_id}
+                    {shownEnlarged.device_id}
                   </span>
                 )}
               </div>
@@ -1082,7 +1098,7 @@ export function CameraSection() {
             {/* Image */}
             <div className="shrink-0 bg-black">
               <img
-                src={captureImageSrc(enlarged.image_url) ?? enlarged.image_url}
+                src={captureImageSrc(shownEnlarged.image_url) ?? shownEnlarged.image_url}
                 alt="Ảnh phóng to"
                 className="max-h-[40vh] w-full object-contain"
               />
@@ -1090,17 +1106,17 @@ export function CameraSection() {
 
             {/* AI Diagnosis card (scrollable) */}
             <DiagnosisCard
-              diag={enlarged.diagnosis_result}
-              aiStatus={enlarged.ai_status}
-              diseaseDetected={enlarged.disease_detected}
-              confidenceScore={enlarged.confidence_score}
-              notes={enlarged.notes}
+              diag={shownEnlarged.diagnosis_result}
+              aiStatus={shownEnlarged.ai_status}
+              diseaseDetected={shownEnlarged.disease_detected}
+              confidenceScore={shownEnlarged.confidence_score}
+              notes={shownEnlarged.notes}
             />
 
             {/* Notes fallback */}
-            {!enlarged.ai_status && enlarged.notes && (
+            {!shownEnlarged.ai_status && shownEnlarged.notes && (
               <div className="border-t border-[#e8ece7] px-4 py-3">
-                <p className="text-[12px] text-[#7e8b83]">{enlarged.notes}</p>
+                <p className="text-[12px] text-[#7e8b83]">{shownEnlarged.notes}</p>
               </div>
             )}
           </div>
