@@ -48,34 +48,6 @@ export const diseaseDistribution = [
   { name: "Allocaridara_Attacked", label: "Rầy xanh", value: 6, color: "#85583B" },
 ];
 
-export const authorizationRequests = [
-  {
-    id: "REQ-014",
-    engineer: "ThS. Trần Hoàng Nam",
-    specialty: "Bệnh học thực vật",
-    experience: "8 năm",
-    certificate: "Kỹ sư nông nghiệp hạng II",
-    targetZone: "Vườn Ri6 B1",
-    requestedAt: "05/06/2026",
-    avatar: "TN",
-  },
-  {
-    id: "REQ-013",
-    engineer: "KS. Phạm Ngọc Lan",
-    specialty: "Dinh dưỡng cây trồng",
-    experience: "6 năm",
-    certificate: "GlobalG.A.P. Farm Assurer",
-    targetZone: "Vườn Dona A2",
-    requestedAt: "04/06/2026",
-    avatar: "PL",
-  },
-];
-
-export const activeEngineers = [
-  { id: "ENG-008", name: "KS. Nguyễn Thành Công", zone: "Vườn Dona A1", permissions: ["treatment"], since: "18/03/2026" },
-  { id: "ENG-011", name: "ThS. Võ Minh An", zone: "Vườn Ri6 B2", permissions: ["treatment", "irrigation"], since: "02/04/2026" },
-];
-
 export const treatmentProtocols = [
   { id: "PT-001", name: "Kiểm soát đốm tảo sinh học", disease: "Algal_Leaf_Spot", duration: "14 ngày", activeFarms: 18, status: "Đang áp dụng" },
   { id: "PT-002", name: "Xử lý cháy lá mùa mưa", disease: "Leaf_Blight", duration: "21 ngày", activeFarms: 12, status: "Đang áp dụng" },

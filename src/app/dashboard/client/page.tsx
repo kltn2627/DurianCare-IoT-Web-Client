@@ -42,7 +42,7 @@ const featureLinks = [
   {
     href: "/dashboard/client/authorization",
     title: "Ủy quyền vườn",
-    subtitle: "Phê duyệt, giới hạn quyền và thu hồi quyền kỹ sư hợp tác.",
+    subtitle: "Mời kỹ sư hợp tác, giới hạn quyền và thu hồi quyền.",
     icon: ShieldCheck,
   },
   {

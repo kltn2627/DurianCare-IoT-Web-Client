@@ -127,6 +127,11 @@ const engineerNav: NavItem[] = [
     label: "Phòng chat",
     icon: MessageCircle,
   },
+  {
+    href: "/dashboard/engineer/authorization",
+    label: "Vườn được ủy quyền",
+    icon: ShieldCheck,
+  },
   { href: "/dashboard/engineer/knowledge", label: "Tri thức", icon: BookOpen },
   {
     href: "/dashboard/engineer/calendar",
