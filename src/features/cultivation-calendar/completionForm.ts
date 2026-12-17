@@ -10,6 +10,8 @@ export type CompletionDraft = {
   inputUsages: UsageDraft[];
 };
 
+export const canRecordUsage = (input: AgriculturalInput) => input.status === "VERIFIED" || input.status === "USER_RECORDED";
+
 export const requiresRecordedInput = (type: ActivityType) =>
   ["CHEMICAL_TREATMENT", "BIOLOGICAL_TREATMENT", "FERTILIZATION", "FERTIGATION"].includes(type);
 
@@ -26,10 +28,10 @@ export function buildCompletionPayload(type: ActivityType, draft: CompletionDraf
     throw new Error("Loại công việc này cần ít nhất một vật tư đã sử dụng.");
   }
   const inputUsages = draft.inputUsages.map((usage) => {
-    const input = catalog.find((item) => item.id === usage.agriculturalInputId && item.status === "VERIFIED");
+    const input = catalog.find((item) => item.id === usage.agriculturalInputId && canRecordUsage(item));
     const quantity = Number(usage.quantityUsed);
     if (!input || !Number.isFinite(quantity) || quantity <= 0 || !usage.quantityUnit.trim()) {
-      throw new Error("Chọn vật tư đã xác minh, nhập số lượng dương và đơn vị cho từng dòng.");
+      throw new Error("Chọn vật tư, nhập số lượng dương và đơn vị cho từng dòng.");
     }
     return {
       agriculturalInputId: input.id,

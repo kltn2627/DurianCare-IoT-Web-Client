@@ -3,6 +3,7 @@ import type {
   ActivityType,
   BiologicalLevel,
   ExportReleaseStatus,
+  InputCategory,
   LabResultStatus,
   RiskLevel,
 } from "@/lib/cultivation/types";
@@ -113,3 +114,18 @@ export function formatDate(value?: string | null) {
     year: "numeric",
   }).format(new Date(value));
 }
+
+export const inputCategoryLabels: Record<InputCategory, string> = {
+  ORGANIC_FERTILIZER: "Phân hữu cơ",
+  MICROBIAL_FERTILIZER: "Phân vi sinh",
+  CHEMICAL_FERTILIZER: "Phân hóa học",
+  SOIL_CONDITIONER: "Chất cải tạo đất",
+  BIOLOGICAL_CONTROL: "Chế phẩm sinh học",
+  BOTANICAL_PRODUCT: "Thuốc thảo mộc",
+  BENEFICIAL_ORGANISM: "Thiên địch",
+  PHEROMONE: "Pheromone",
+  TRAP: "Bẫy",
+  MINERAL_OIL: "Dầu khoáng",
+  CHEMICAL_PESTICIDE: "Thuốc hóa học",
+  OTHER: "Khác",
+};
