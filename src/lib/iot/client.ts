@@ -28,8 +28,11 @@ async function iotRequest<T>(path: string, init?: RequestInit) {
 export function normalizeTelemetry(reading: Partial<IotTelemetryReading> | null | undefined): IotTelemetryReading | null {
   if (!reading) return null;
   const humidity = reading.humidity ?? reading.air_humidity ?? null;
+  // /v1/sensors/history (used for ranges over 1000 readings) answers in snake_case, /iot/devices in camelCase.
+  const soilRaw = reading.soilRaw ?? reading.soil_raw ?? null;
+  const soilStatus = reading.soilStatus ?? reading.soil_status ?? null;
   const soilMoisture = reading.soilMoisture ?? reading.soil_moisture
-    ?? (reading.source === "SYNTHETIC_BACKFILL" ? null : approximateSoilPercent(reading.soilStatus, reading.soilRaw));
+    ?? (reading.source === "SYNTHETIC_BACKFILL" ? null : approximateSoilPercent(soilStatus, soilRaw));
   return {
     device_id: reading.device_id,
     deviceUid: reading.deviceUid ?? reading.device_id ?? "",
@@ -41,9 +44,9 @@ export function normalizeTelemetry(reading: Partial<IotTelemetryReading> | null 
     source: reading.source === "SYNTHETIC_BACKFILL" ? "SYNTHETIC_BACKFILL" : "DEVICE",
     soil_moisture: soilMoisture,
     soilMoisture,
-    soilRaw: reading.soilRaw ?? null,
-    soilStatus: reading.soilStatus ?? null,
-    dhtStatus: reading.dhtStatus ?? null,
+    soilRaw,
+    soilStatus,
+    dhtStatus: reading.dhtStatus ?? reading.dht_status ?? null,
     status: reading.status ?? statusFromSoil(soilMoisture),
     temperature: reading.temperature ?? null,
     units: reading.units ?? {

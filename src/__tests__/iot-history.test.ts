@@ -20,6 +20,13 @@ it("loads actual range pages beyond 1000 with fixed scope and upper bound", asyn
   expect(String(jest.mocked(fetch).mock.calls[1][0])).toContain("offset=1000");
 });
 
+it("keeps the soil value of an uncalibrated probe in long ranges (snake_case route)", async () => {
+  jest.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ offset: 0,
+    data: [{ ...row("soil"), soil_moisture: null, soil_raw: 2295, soil_status: "UNCALIBRATED", dht_status: "OK" }] })));
+  const [reading] = await completeTelemetryHistory("esp32-01", query);
+  expect(reading).toMatchObject({ soilMoisture: 50, soilRaw: 2295, soilStatus: "UNCALIBRATED", dhtStatus: "OK", status: "DRY_WARNING" });
+});
+
 it("represents a truly empty interval without generating readings", async () => {
   jest.mocked(fetch).mockResolvedValue(new Response('{"offset":0,"data":[]}'));
   expect(await completeTelemetryHistory("esp32-01", query)).toEqual([]);
