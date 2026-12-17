@@ -35,6 +35,8 @@ type SearchFilters = {
 };
 
 export interface SearchWorkspaceProps {
+  /** Set for roles without an article reader: results open this list instead. */
+  knowledgeListHref?: string | null;
   initialQuery?: string;
   initialType?: SearchDocumentType | "";
   initialPage?: number;
@@ -108,6 +110,7 @@ function SkeletonCard() {
 }
 
 export function SearchWorkspace({
+  knowledgeListHref = null,
   initialQuery = "",
   initialType = "",
   initialPage = 0,
@@ -227,13 +230,13 @@ export function SearchWorkspace({
             <div>
               <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-[#eed56d]">
                 <Sparkles size={12} />
-                Search module
+                Tìm kiếm
               </p>
-              <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
-                Tìm kiếm tri thức và dữ liệu vận hành
+              <h1 className="mt-4 text-white! text-3xl font-extrabold tracking-tight sm:text-4xl">
+                Tìm kiếm kiến thức và bệnh hại
               </h1>
               <p className="mt-3 max-w-3xl text-[13px] leading-relaxed text-[#d0ddd4]">
-                Tra cứu bài viết, hồ sơ bệnh hại và nội dung vận hành. Hỗ trợ phân trang, sắp xếp và lọc theo loại tài liệu.
+                Tra cứu bài viết kiến thức và hồ sơ bệnh hại. Gõ có dấu hoặc không dấu đều được.
               </p>
             </div>
             <Link
@@ -462,9 +465,14 @@ export function SearchWorkspace({
                           </p>
                         </div>
                         <div className="flex shrink-0 flex-wrap items-center gap-2">
-                          <span className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-600">
-                            ID: {result.id}
-                          </span>
+                          {result.slug ? (
+                            <Link
+                              href={knowledgeListHref ?? `/dashboard/client/knowledge/${encodeURIComponent(result.slug)}`}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[#2E5A44] px-3 py-1.5 text-xs font-semibold text-[#2E5A44] hover:bg-[#edf3ee]"
+                            >
+                              {knowledgeListHref ? "Mở trang Kiến thức" : "Đọc bài"} <ArrowRight size={12} />
+                            </Link>
+                          ) : null}
                         </div>
                       </div>
                     </article>

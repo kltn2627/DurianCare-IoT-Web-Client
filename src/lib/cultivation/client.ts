@@ -9,14 +9,10 @@ import type {
   CareHistoryResponse,
   ComplianceAssessment,
   CreateCultivationSeasonRequest,
-  CreateCultivationScheduleRequest,
   CultivationActivity,
   CultivationDashboardData,
   CultivationPlan,
-  CultivationSchedule,
   CultivationSeason,
-  CultivationTaskStatus,
-  CultivationTaskType,
   CultivationZone,
   CultivationZoneRequest,
   CanonicalCultivationZone,
@@ -842,45 +838,5 @@ export const cultivationClient = {
       harvestBatches: Array.isArray(harvestBatches) ? harvestBatches : [],
       exportReleases: releasesByBatch.flat(),
     };
-  },
-
-  async listCultivationSchedules(query?: {
-    zoneId?: string;
-    cropId?: string;
-    status?: CultivationTaskStatus;
-    type?: CultivationTaskType;
-  }): Promise<CultivationSchedule[]> {
-    return cultivationRequest<CultivationSchedule[]>(
-      "/api/cultivation-schedules" + queryString(query),
-    );
-  },
-
-  async createCultivationSchedule(
-    body: CreateCultivationScheduleRequest,
-  ): Promise<CultivationSchedule> {
-    return cultivationRequest<CultivationSchedule>(
-      "/api/cultivation-schedules",
-      {
-        method: "POST",
-
-        body: JSON.stringify(body),
-      },
-    );
-  },
-
-  async updateCultivationScheduleStatus(
-    id: string,
-
-    status: CultivationTaskStatus,
-  ): Promise<CultivationSchedule> {
-    return cultivationRequest<CultivationSchedule>(
-      `/api/cultivation-schedules/${id}/status`,
-
-      {
-        method: "PATCH",
-
-        body: JSON.stringify({ status }),
-      },
-    );
   },
 };

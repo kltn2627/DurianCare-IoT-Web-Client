@@ -39,7 +39,8 @@ import {
   validatePhoneNumber,
 } from "@/lib/feedback";
 
-const MAX_QUALIFICATION_FILE_SIZE = 10 * 1024 * 1024;
+// All files travel in one request through the web host, which refuses bodies above about 4.5 MB.
+const MAX_QUALIFICATION_TOTAL_SIZE = 4 * 1024 * 1024;
 const ALLOWED_QUALIFICATION_TYPES = ["application/pdf", "image/jpeg", "image/png"];
 
 type RegisterStage = "REGISTER" | "OTP" | "DONE";
@@ -175,15 +176,13 @@ export function RegisterForm() {
     if (form.role !== "ENGINEER") return "";
     if (qualificationFiles.length === 0) return "Vui lòng tải lên ít nhất một chứng chỉ hoặc bằng cấp.";
     const invalid = qualificationFiles.find(
-      (file) =>
-        !ALLOWED_QUALIFICATION_TYPES.includes(file.type) ||
-        file.size > MAX_QUALIFICATION_FILE_SIZE,
+      (file) => !ALLOWED_QUALIFICATION_TYPES.includes(file.type),
     );
-    if (!invalid) return "";
-    if (!ALLOWED_QUALIFICATION_TYPES.includes(invalid.type)) {
-      return "Chỉ chấp nhận file PDF, JPG hoặc PNG.";
-    }
-    return "Mỗi file chứng chỉ không được vượt quá 10MB.";
+    if (invalid) return "Chỉ chấp nhận file PDF, JPG hoặc PNG.";
+    const totalSize = qualificationFiles.reduce((sum, file) => sum + file.size, 0);
+    return totalSize > MAX_QUALIFICATION_TOTAL_SIZE
+      ? "Tổng dung lượng chứng chỉ không được vượt quá 4MB."
+      : "";
   }, [form.role, qualificationFiles]);
 
   const passwordRulesState = useMemo(() => passwordRules(form.password), [form.password]);
@@ -829,7 +828,7 @@ function FileField({
           Chọn file PDF / JPG / PNG
         </span>
         <span className="mt-1 text-xs text-neutral-500">
-          Có thể tải lên nhiều chứng chỉ hoặc bằng cấp.
+          Có thể tải lên nhiều chứng chỉ hoặc bằng cấp, tổng tối đa 4MB.
         </span>
       </label>
       <input

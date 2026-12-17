@@ -127,6 +127,8 @@ export const authClient = {
     backendRequest<EngineerApplicationDetail>(
       `/api/auth/admin/engineer-applications/${encodeURIComponent(applicationId)}`,
     ),
+  engineerDocumentUrl: (applicationId: string, documentId: string) =>
+    `/api/backend/auth/admin/engineer-applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}`,
   approveEngineerApplication: (applicationId: string) =>
     backendRequest<MessageResponse>(
       `/api/auth/admin/engineer-applications/${encodeURIComponent(applicationId)}/approve`,

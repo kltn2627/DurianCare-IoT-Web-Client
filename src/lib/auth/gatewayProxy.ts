@@ -102,7 +102,7 @@ async function forward(
 
 function responseHeaders(source: Headers) {
   const headers = new Headers();
-  ["content-type", "location", "retry-after"].forEach((name) => {
+  ["content-type", "content-disposition", "x-content-type-options", "location", "retry-after"].forEach((name) => {
     const value = source.get(name);
     if (value) headers.set(name, value);
   });

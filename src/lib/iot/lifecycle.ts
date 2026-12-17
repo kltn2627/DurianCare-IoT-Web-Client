@@ -107,8 +107,10 @@ export const iotLifecycleClient = {
   listAdminDevices: () => request<{ devices: IotAdminDevice[] }>("/iot/admin/devices"),
   provisionDevice: (body: { deviceUid: string; deviceType: "SENSOR" | "CAMERA"; name: string | null }) =>
     request<{ device: IotDevice; claimCode: string; claimCodeExpiresAt: string }>("/iot/devices/provision", json("POST", body)),
-  regenerateClaimCode: (id: string) =>
-    request<{ claimCode: string; claimCodeExpiresAt: string }>(`/iot/devices/${enc(id)}/claim-code`, { method: "POST" }),
+  /** forActivation: the device is already on a farm; the code only gives it a new token (after its settings were erased). */
+  regenerateClaimCode: (id: string, forActivation = false) =>
+    request<{ claimCode: string; claimCodeExpiresAt: string }>(`/iot/devices/${enc(id)}/claim-code`,
+      json("POST", forActivation ? { purpose: "ACTIVATION" } : {})),
 };
 
 export const METRIC_LABELS: Record<IotMetric, string> = {
