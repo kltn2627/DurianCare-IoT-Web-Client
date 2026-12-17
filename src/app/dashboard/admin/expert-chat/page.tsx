@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
-import { AdminChatDispatch } from "@/components/expert-chat/AdminChatDispatch";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { AdminEngineerDirectory } from "@/components/expert-chat/AdminEngineerDirectory";
 
 export const metadata: Metadata = {
-  title: "Điều phối & tư vấn nhà vườn",
-  description:
-    "Không gian điều phối của Admin và workspace tư vấn dành cho Kỹ sư DurianCare.",
+  title: "Kỹ sư tư vấn",
+  description: "Danh sách kỹ sư DurianCare đã được duyệt.",
 };
 
 export default async function ExpertChatPage() {
   return (
     <DashboardShell role="ADMIN">
-      <AdminChatDispatch />
+      <AdminEngineerDirectory />
     </DashboardShell>
   );
 }

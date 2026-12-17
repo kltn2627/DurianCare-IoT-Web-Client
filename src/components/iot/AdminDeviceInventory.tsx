@@ -18,7 +18,7 @@ export function AdminDeviceInventory() {
   const [deviceType, setDeviceType] = useState<"SENSOR" | "CAMERA">("SENSOR");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const [issued, setIssued] = useState<{ deviceUid: string; code: string; expiresAt: string } | null>(null);
+  const [issued, setIssued] = useState<{ deviceUid: string; code: string; expiresAt: string; forActivation?: boolean } | null>(null);
   const inFlight = useRef(false);
 
   const load = useCallback(async () => {
@@ -57,8 +57,9 @@ export function AdminDeviceInventory() {
 
   function regenerate(device: IotAdminDevice) {
     void run(device.id, async () => {
-      const result = await iotLifecycleClient.regenerateClaimCode(device.id);
-      setIssued({ deviceUid: device.deviceUid, code: result.claimCode, expiresAt: result.claimCodeExpiresAt });
+      const forActivation = device.provisioningStatus === "CLAIMED";
+      const result = await iotLifecycleClient.regenerateClaimCode(device.id, forActivation);
+      setIssued({ deviceUid: device.deviceUid, code: result.claimCode, expiresAt: result.claimCodeExpiresAt, forActivation });
     });
   }
 
@@ -77,6 +78,9 @@ export function AdminDeviceInventory() {
         <p className="text-sm font-semibold text-emerald-900">Mã kích hoạt cho {issued.deviceUid} (chỉ hiển thị một lần, hết hạn {when(issued.expiresAt)}):</p>
         <p className="mt-2 flex items-center gap-3 font-mono text-2xl font-extrabold tracking-widest text-emerald-950">{issued.code}
           <button type="button" aria-label="Sao chép mã" onClick={() => void navigator.clipboard?.writeText(issued.code)} className="rounded-lg border border-emerald-300 bg-white p-2 text-emerald-900"><Copy size={16} /></button></p>
+        <p className="mt-2 text-sm text-emerald-900">{issued.forActivation
+          ? "Thiết bị vẫn thuộc vườn cũ. Chỉ nhập mã này trong trang cài đặt Wi-Fi DurianCare-Setup của thiết bị."
+          : "Nhập mã này ở hai nơi: trang cài đặt Wi-Fi DurianCare-Setup của thiết bị, và mục Thêm thiết bị ở trang Cảm biến IoT của chủ vườn."}</p>
       </div> : null}
       {error ? <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{error}</p> : null}
     </section>
@@ -99,9 +103,9 @@ export function AdminDeviceInventory() {
               <td className="py-2 pr-3">{device.farmId ? `${device.farmId}${device.cultivationAreaId ? ` / ${device.cultivationAreaId}` : ""}` : "—"}</td>
               <td className="py-2 pr-3">{device.provisioningStatus === "PROVISIONED"
                 ? device.claimCodeStatus === "PENDING" ? `Còn hạn đến ${when(device.claimCodeExpiresAt)}` : "Chưa có mã hợp lệ" : "Đã dùng"}</td>
-              <td className="py-2 text-right">{device.provisioningStatus === "PROVISIONED" ? <button type="button" disabled={busy !== null} onClick={() => regenerate(device)}
+              <td className="py-2 text-right"><button type="button" title={device.provisioningStatus === "CLAIMED" ? "Dùng khi thiết bị đã bị xóa cấu hình" : undefined} disabled={busy !== null} onClick={() => regenerate(device)}
                 className="inline-flex items-center gap-1 rounded-lg border border-neutral-300 px-2 py-1 text-xs font-bold disabled:opacity-50">
-                {busy === device.id ? <LoaderCircle size={12} className="animate-spin" /> : <KeyRound size={12} />}Cấp mã mới</button> : null}</td>
+                {busy === device.id ? <LoaderCircle size={12} className="animate-spin" /> : <KeyRound size={12} />}{device.provisioningStatus === "CLAIMED" ? "Cấp mã kích hoạt lại" : "Cấp mã mới"}</button></td>
             </tr>)}</tbody></table></div>}
     </section>
   </div>;

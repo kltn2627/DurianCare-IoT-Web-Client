@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { SearchWorkspace } from "@/components/search/SearchWorkspace";
 
 export const metadata: Metadata = {
@@ -30,6 +31,10 @@ function first(value: string | string[] | undefined) {
 
 export default async function SearchPage(props: SearchPageProps) {
   const searchParams = await props.searchParams;
+  // Only the farmer area has an article reader; engineers and admins open their knowledge list.
+  const role = (await cookies()).get("durian-role")?.value;
+  const articleBase = role === "ADMIN" ? "/dashboard/admin/knowledge"
+    : role === "ENGINEER" || role === "EXPERT" ? "/dashboard/engineer/knowledge" : null;
   const initialQuery = first(searchParams?.q) ?? "";
   const initialType = first(searchParams?.type);
   const initialPage = Number(first(searchParams?.page) ?? 0);
@@ -40,6 +45,7 @@ export default async function SearchPage(props: SearchPageProps) {
 
   return (
     <SearchWorkspace
+      knowledgeListHref={articleBase}
       initialQuery={initialQuery}
       initialType={initialType === "ARTICLE" || initialType === "DISEASE" ? initialType : ""}
       initialPage={Number.isFinite(initialPage) && initialPage >= 0 ? initialPage : 0}

@@ -13,7 +13,7 @@ export default function LoginPage() {
             <Leaf size={25} />
           </span>
           <span>
-            <b className="block text-xl">DurianCare</b>
+            <b className="block text-xl text-white!">DurianCare</b>
             <small className="text-sm font-bold tracking-[2.4px] text-[#c7d8cc]">
               SMART FARM OPERATING SYSTEM
             </small>
@@ -24,7 +24,7 @@ export default function LoginPage() {
           <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[15px] font-bold tracking-[1.2px] text-[#f2dc7c]">
             <Sprout size={13} /> NÔNG NGHIỆP DỮ LIỆU
           </span>
-          <h2 className="text-5xl font-extrabold leading-[1.12] tracking-[-2px]">
+          <h2 className="text-white! text-5xl font-extrabold leading-[1.12] tracking-[-2px]">
             Chăm vườn chính xác.
             <br />
             <span className="text-[#EED56D]">Mùa vụ minh bạch.</span>
@@ -36,9 +36,9 @@ export default function LoginPage() {
 
           <div className="mt-10 grid max-w-[560px] grid-cols-3 gap-3">
             {[
-              ["12/12", "Trạm IoT", Radar],
-              ["98.6%", "AI chính xác", ScanLine],
-              ["440", "Cây quản lý", Sprout],
+              ["Trạm IoT", "Theo dõi vườn", Radar],
+              ["AI", "Chẩn đoán bệnh lá", ScanLine],
+              ["Bản đồ cây", "Quản lý từng gốc", Sprout],
             ].map(([value, label, Icon]) => {
               const IconComponent = Icon as typeof Radar;
               return (
@@ -47,7 +47,7 @@ export default function LoginPage() {
                   className="rounded-2xl border border-white/10 bg-white/[.07] p-4 backdrop-blur"
                 >
                   <IconComponent size={18} className="mb-5 text-[#EED56D]" />
-                  <b className="block text-xl">{String(value)}</b>
+                  <b className="block text-xl text-white!">{String(value)}</b>
                   <small className="mt-1 block text-[15px] text-[#c6d5ca]">
                     {String(label)}
                   </small>

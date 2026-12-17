@@ -16,7 +16,7 @@ export default function RegisterPage() {
             <Leaf size={25} />
           </span>
           <span>
-            <b className="block text-xl">DurianCare</b>
+            <b className="block text-xl text-white!">DurianCare</b>
             <small className="text-xs font-bold tracking-[2.4px] text-[#c7d8cc]">
               IDENTITY & FARM ACCESS
             </small>
@@ -25,7 +25,7 @@ export default function RegisterPage() {
 
         <div className="relative z-10 my-auto max-w-md">
           <ShieldCheck size={30} className="text-[#EED56D]" />
-          <h2 className="mt-6 text-4xl font-extrabold leading-tight tracking-tight">
+          <h2 className="mt-6 text-white! text-4xl font-extrabold leading-tight tracking-tight">
             Một danh tính.
             <br />
             <span className="text-[#EED56D]">Đúng quyền tại vườn.</span>

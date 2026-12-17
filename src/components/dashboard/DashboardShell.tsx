@@ -106,7 +106,7 @@ const adminNav: NavItem[] = [
   { href: "/dashboard/community", label: "Cộng đồng", icon: UsersRound },
   {
     href: "/dashboard/admin/expert-chat",
-    label: "Điều phối chat",
+    label: "Kỹ sư tư vấn",
     icon: MessageCircle,
   },
   { href: "/dashboard/admin/knowledge", label: "Kiến thức", icon: BookOpen },

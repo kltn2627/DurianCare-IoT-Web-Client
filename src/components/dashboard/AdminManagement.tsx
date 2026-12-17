@@ -27,7 +27,7 @@ const statusFilters = [
   { value: "REJECTED", label: "Đã từ chối" },
 ] as const;
 
-export function AdminManagement() {
+export function AdminManagement({ onReviewed }: { onReviewed?: () => void }) {
   const [applications, setApplications] = useState<EngineerApplicationSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
   const [detail, setDetail] = useState<EngineerApplicationDetail | null>(null);
@@ -129,6 +129,7 @@ export function AdminManagement() {
       await authClient.approveEngineerApplication(selectedId);
       setRejectionReason("");
       setDetail(null);
+      onReviewed?.();
       await reload();
     } catch (cause) {
       setError(
@@ -156,6 +157,7 @@ export function AdminManagement() {
       await authClient.rejectEngineerApplication(selectedId, payload);
       setRejectionReason("");
       setDetail(null);
+      onReviewed?.();
       await reload();
     } catch (cause) {
       setError(
@@ -308,7 +310,7 @@ export function AdminManagement() {
                     detail.documents.map((document) => (
                       <a
                         key={document.documentId}
-                        href={document.documentUrl}
+                        href={authClient.engineerDocumentUrl(detail.applicationId, document.documentId)}
                         target="_blank"
                         rel="noreferrer"
                         className="flex items-center justify-between gap-3 rounded-2xl border border-[#e1e6df] bg-white px-4 py-3 transition hover:border-[#b9cbbd]"

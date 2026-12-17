@@ -5,11 +5,14 @@ import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 export const metadata: Metadata = { title: "Hướng dẫn kết nối thiết bị" };
 
+/** Devices reach the backend only through this address; it must match the API domain of the deployment. */
+const DEVICE_SERVER_URL = "https://api.duriancare.io.vn/iot";
+
 const STEPS = [
   {
     icon: Plug,
     title: "Cắm nguồn thiết bị",
-    body: "Cắm nguồn 5 V cho trạm cảm biến hoặc camera. Lần đầu (hoặc khi không vào được Wi-Fi đã lưu), thiết bị tự phát Wi-Fi cài đặt.",
+    body: "Cắm nguồn 5 V cho trạm cảm biến hoặc camera. Thiết bị mới phát Wi-Fi cài đặt ngay; thiết bị đã dùng ở mạng khác tự phát sau khoảng 4–5 phút không vào được Wi-Fi cũ.",
   },
   {
     icon: Wifi,
@@ -19,12 +22,12 @@ const STEPS = [
   {
     icon: KeyRound,
     title: "Nhập Wi-Fi vườn và mã nhận",
-    body: "Chọn Wi-Fi 2,4 GHz của vườn, nhập mật khẩu và mã nhận 10 ký tự (dạng ABCDE-12345) đi kèm thiết bị. Ô “Server URL” để trống, trừ khi kỹ thuật viên dặn nhập. Bấm Save: thiết bị khởi động lại.",
+    body: `Bấm Configure WiFi, chọn Wi-Fi 2,4 GHz và nhập mật khẩu. Ô “Server URL” phải là ${DEVICE_SERVER_URL} (không có dấu / ở cuối); nếu đã điền sẵn thì giữ nguyên, không xóa. Ô “Mã nhận”: thiết bị mới nhập mã 10 ký tự (dạng ABCDE-12345); thiết bị chỉ đổi Wi-Fi thì để trống. Bấm Save: thiết bị khởi động lại.`,
   },
   {
     icon: CheckCircle2,
     title: "Thiết bị tự xuất hiện",
-    body: "Nhập cùng mã nhận ở mục “Thêm thiết bị” (trang Cảm biến IoT) để gắn thiết bị vào vườn — chỉ cần một lần. Sau đó thiết bị tự hiện trong danh sách với trạng thái Online; không cần nhập địa chỉ IP ở đâu cả.",
+    body: "Với thiết bị mới, nhập cùng mã nhận ở mục “Thêm thiết bị” (trang Cảm biến IoT) để gắn vào vườn, chỉ một lần. Thiết bị đã gắn vườn thì không cần thêm lại: vào được mạng mới là tự Online sau khoảng 1 phút.",
   },
 ];
 
@@ -58,14 +61,18 @@ export default function DeviceSetupPage() {
 
         <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-[13px] leading-relaxed text-amber-900">
           <p className="flex items-center gap-2 font-semibold">
-            <RotateCcw size={16} /> Đổi Wi-Fi hoặc cài lại từ đầu
+            <RotateCcw size={16} /> Đổi sang Wi-Fi khác
           </p>
           <p>
-            Rút nguồn, giữ nút <b>BOOT</b> (trên camera: nút <b>IO0</b> của đế nạp) rồi cắm nguồn lại và giữ tiếp 5 giây.
-            Thiết bị xóa Wi-Fi, Server URL, mã nhận đã lưu và phát lại Wi-Fi “DurianCare-Setup-XXXX”.
+            <b>Cách nên dùng:</b> tắt Wi-Fi cũ (hoặc mang thiết bị ra khỏi vùng phủ sóng), cắm nguồn và chờ 4–5 phút. Thiết
+            bị tự phát Wi-Fi “DurianCare-Setup-XXXX” trong 10 phút; làm lại bước 2 và 3. Mã kích hoạt cũ vẫn còn hiệu lực trong
+            thiết bị nên không cần mã mới.
           </p>
           <p>
-            Thiết bị không vào được Wi-Fi đã lưu sau nhiều lần thử cũng tự phát Wi-Fi cài đặt trong 10 phút.
+            <b>Xóa hết để cài lại:</b> khi thiết bị đang có nguồn, bấm rồi thả nút <b>EN/RST</b>, ngay sau đó bấm giữ nút{" "}
+            <b>BOOT</b> (camera: <b>IO0</b>) đủ 5 giây. Không giữ BOOT trong lúc cắm nguồn hoặc bấm RST: mạch sẽ vào chế độ nạp
+            chương trình và không chạy. Cách này xóa cả khóa của thiết bị, nên cần quản trị viên bấm “Cấp mã kích hoạt lại” ở
+            trang Thiết bị IoT.
           </p>
         </div>
 

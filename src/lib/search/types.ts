@@ -8,6 +8,8 @@ export interface SearchResult {
   title: string;
   content: string;
   updatedAt: string;
+  /** Knowledge article to open; null for disease profiles. */
+  slug?: string | null;
 }
 
 export interface SearchResponse {
