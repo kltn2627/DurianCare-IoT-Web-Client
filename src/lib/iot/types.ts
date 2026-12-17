@@ -15,6 +15,10 @@ export type IotTelemetryReading = {
   soilRaw?: number | null;
   soilStatus?: string | null;
   dhtStatus?: string | null;
+  /** Spelling of the same fields in /v1/sensors/history and /latest. */
+  soil_raw?: number | null;
+  soil_status?: string | null;
+  dht_status?: string | null;
   status?: "DRY_WARNING" | "OPTIMAL" | "WET_WARNING" | null;
   temperature: number | null;
   timestamp?: string | null;
