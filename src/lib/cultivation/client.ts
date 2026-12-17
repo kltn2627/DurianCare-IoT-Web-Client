@@ -1,3 +1,4 @@
+import { cultivationMessage } from "./messages";
 import { apiFetch } from "@/lib/auth/client";
 
 import type {
@@ -114,11 +115,11 @@ function safeJson(value: string): unknown {
 
 function errorMessage(payload: unknown, fallback: string) {
   if (payload && typeof payload === "object" && "message" in payload) {
-    return String((payload as { message: unknown }).message);
+    return cultivationMessage(String((payload as { message: unknown }).message), fallback);
   }
 
   if (payload && typeof payload === "object" && "detail" in payload) {
-    return String((payload as { detail: unknown }).detail);
+    return cultivationMessage(String((payload as { detail: unknown }).detail), fallback);
   }
 
   return fallback || "Không thể tải dữ liệu canh tác.";
@@ -129,6 +130,7 @@ function friendlyStatus(status: number) {
   if (status === 401) return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
   if (status === 403) return "Bạn không có quyền xem dữ liệu này.";
   if (status === 404) return "Chưa có dữ liệu cho mục này.";
+  if (status === 400) return "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại các ô đã nhập.";
   if (status >= 500) return "Hệ thống canh tác đang bận. Vui lòng thử lại sau ít phút.";
   return "Không thể tải dữ liệu canh tác.";
 }
@@ -596,10 +598,18 @@ export const cultivationClient = {
   listAgriculturalInputs: (query?: {
     biologicalLevel?: BiologicalLevel;
     status?: InputStatus;
+    includeUserRecorded?: boolean;
   }) =>
     cultivationRequest<AgriculturalInput[]>(
-      `/api/v1/agricultural-inputs${queryString(query)}`,
+      `/api/v1/agricultural-inputs${queryString(query && { ...query, includeUserRecorded: query.includeUserRecorded ? "true" : undefined })}`,
     ),
+
+  /** A supply the signed-in user enters for their own care log. */
+  createUserRecordedInput: (body: Record<string, unknown>) =>
+    cultivationRequest<AgriculturalInput>("/api/v1/agricultural-inputs/user-recorded", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 
   createAgriculturalInput: (body: Record<string, unknown>) =>
     cultivationRequest<AgriculturalInput>("/api/v1/agricultural-inputs", {
@@ -798,7 +808,7 @@ export const cultivationClient = {
           cultivationSeasonId: scope.cultivationSeasonId,
         }),
 
-        cultivationClient.listAgriculturalInputs(),
+        cultivationClient.listAgriculturalInputs({ includeUserRecorded: true }),
 
         cultivationClient.listResidueStandards(),
 

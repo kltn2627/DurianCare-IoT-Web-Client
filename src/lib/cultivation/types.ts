@@ -67,7 +67,7 @@ export type InputCategory =
   | "CHEMICAL_PESTICIDE"
   | "OTHER";
 
-export type InputStatus = "DRAFT" | "VERIFIED" | "INACTIVE" | "PROHIBITED";
+export type InputStatus = "DRAFT" | "VERIFIED" | "USER_RECORDED" | "INACTIVE" | "PROHIBITED";
 export type LabResultStatus =
   | "PASS"
   | "FAIL"
@@ -312,6 +312,9 @@ export interface CultivationActivity {
   approvedAt?: string | null;
   rejectionReason?: string | null;
   version?: number | null;
+  agriculturalInputIds?: string[];
+  targetPestOrDisease?: string | null;
+  biologicalControlReason?: string | null;
   createdAt: string;
   updatedAt: string;
 }

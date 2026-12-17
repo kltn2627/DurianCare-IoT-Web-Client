@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { cultivationClient } from "@/lib/cultivation/client";
 import type { AgriculturalInput, CultivationActivity } from "@/lib/cultivation/types";
-import { activityTypeLabels } from "./labels";
-import { buildCompletionPayload, emptyUsage, requiresRecordedInput, type CompletionDraft } from "./completionForm";
+import { activityTypeLabels, inputCategoryLabels } from "./labels";
+import { SupplyForm } from "./SupplyForm";
+import { buildCompletionPayload, canRecordUsage, emptyUsage, requiresRecordedInput, type CompletionDraft } from "./completionForm";
 
 const fieldClass = "w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-950";
 const localNow = () => {
@@ -25,18 +26,28 @@ export function CompleteActivityDialog({ activity, actorId, actorName, onClose, 
   const [catalogError, setCatalogError] = useState(false);
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     if (!activity) return;
     let active = true;
     const now = localNow();
-    setDraft({ startedAt: now, completedAt: now, actualArea: "", areaUnit: "ha", notes: "", inputUsages: requiresRecordedInput(activity.activityType) ? [emptyUsage()] : [] });
+    setDraft({ startedAt: now, completedAt: now, actualArea: "", areaUnit: "ha", notes: "", inputUsages: activity.agriculturalInputIds?.length
+      ? activity.agriculturalInputIds.map((agriculturalInputId) => ({ ...emptyUsage(), agriculturalInputId }))
+      : requiresRecordedInput(activity.activityType) ? [emptyUsage()] : [] });
+    setAdding(false);
     setFormError("");
     setCatalog([]);
     setCatalogError(false);
     setCatalogLoading(true);
-    cultivationClient.listAgriculturalInputs({ status: "VERIFIED" })
-      .then((items) => { if (active) setCatalog(items.filter((item) => item.status === "VERIFIED")); })
+    cultivationClient.listAgriculturalInputs({ includeUserRecorded: true })
+      .then((items) => {
+        if (!active) return;
+        const usable = items.filter(canRecordUsage);
+        setCatalog(usable);
+        setDraft((current) => ({ ...current, inputUsages: current.inputUsages.map((usage) =>
+          usage.quantityUnit ? usage : { ...usage, quantityUnit: usable.find((item) => item.id === usage.agriculturalInputId)?.unit ?? "" }) }));
+      })
       .catch(() => { if (active) setCatalogError(true); })
       .finally(() => { if (active) setCatalogLoading(false); });
     return () => { active = false; };
@@ -75,10 +86,25 @@ export function CompleteActivityDialog({ activity, actorId, actorName, onClose, 
           <label className="text-sm sm:col-span-2">Ghi chú<textarea className={fieldClass} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} /></label>
         </section>
         <section className="space-y-3"><div className="flex items-center justify-between"><h3 className="font-bold">Vật tư đã sử dụng {requiresRecordedInput(activity.activityType) ? "*" : ""}</h3><button type="button" className="text-sm font-semibold text-emerald-800" onClick={() => setDraft({ ...draft, inputUsages: [...draft.inputUsages, emptyUsage()] })}>+ Thêm vật tư</button></div>
-          {catalogLoading ? <p>Đang tải danh mục vật tư...</p> : catalogError ? <p role="alert">Không thể tải danh mục vật tư.</p> : catalog.length === 0 ? <p>Chưa có vật tư trong danh mục.</p> : null}
+          {catalogLoading ? <p>Đang tải danh mục vật tư...</p> : catalogError ? <p role="alert">Không thể tải danh mục vật tư.</p> : catalog.length === 0 ? <p className="text-sm text-neutral-600">Chưa có vật tư trong danh mục. Bấm “Ghi vật tư mới” để nhập loại bạn đã dùng.</p> : null}
+          {adding ? (
+            <SupplyForm
+              initialCategory={activity.activityType === "CHEMICAL_TREATMENT" ? "CHEMICAL_PESTICIDE" : activity.activityType === "BIOLOGICAL_TREATMENT" ? "BIOLOGICAL_CONTROL" : "ORGANIC_FERTILIZER"}
+              onCancel={() => setAdding(false)}
+              onSaved={(input) => {
+                setCatalog((current) => current.some((item) => item.id === input.id) ? current : [...current, input]);
+                setDraft((current) => {
+                  const row = { ...emptyUsage(), agriculturalInputId: input.id, quantityUnit: input.unit ?? "" };
+                  const empty = current.inputUsages.findIndex((usage) => !usage.agriculturalInputId);
+                  return { ...current, inputUsages: empty < 0 ? [...current.inputUsages, row] : current.inputUsages.map((usage, position) => position === empty ? row : usage) };
+                });
+                setAdding(false);
+              }}
+            />
+          ) : <button type="button" className="text-sm font-semibold text-emerald-800" onClick={() => setAdding(true)}>+ Ghi vật tư mới</button>}
           {draft.inputUsages.map((usage, index) => { const input = byId.get(usage.agriculturalInputId); return <div key={index} className="rounded-xl border border-neutral-200 p-3 space-y-3">
-            <label className="block text-sm">Sản phẩm<select className={fieldClass} value={usage.agriculturalInputId} onChange={(event) => { const selected = byId.get(event.target.value); updateUsage(index, { agriculturalInputId: event.target.value, quantityUnit: selected?.unit ?? "" }); }}><option value="">Chọn vật tư</option>{catalog.map((item) => <option key={item.id} value={item.id}>{item.tradeName || item.productName} · {item.category}</option>)}</select></label>
-            {input ? <p className="text-xs text-neutral-600">Loại: {input.category} · Nhà sản xuất: {input.manufacturer || "—"} · Số đăng ký: {input.registrationNumber || "—"}<br />Hoạt chất: {input.activeIngredients?.map((ingredient) => ingredient.name).join(", ") || "—"} · PHI: {input.preHarvestIntervalDays ?? "—"} ngày · Liều khuyến nghị: {input.recommendedDose || "—"}</p> : null}
+            <label className="block text-sm">Sản phẩm<select className={fieldClass} value={usage.agriculturalInputId} onChange={(event) => { const selected = byId.get(event.target.value); updateUsage(index, { agriculturalInputId: event.target.value, quantityUnit: selected?.unit ?? "" }); }}><option value="">Chọn vật tư</option>{catalog.map((item) => <option key={item.id} value={item.id}>{item.tradeName || item.productName} · {inputCategoryLabels[item.category] ?? item.category}</option>)}</select></label>
+            {input ? <p className="text-xs text-neutral-600">Loại: {inputCategoryLabels[input.category] ?? input.category} · Nhà sản xuất: {input.manufacturer || "—"} · Số đăng ký: {input.registrationNumber || "—"}<br />Hoạt chất: {input.activeIngredients?.map((ingredient) => ingredient.name).join(", ") || "—"} · PHI: {input.preHarvestIntervalDays ?? "—"} ngày · Liều khuyến nghị: {input.recommendedDose || "—"}</p> : null}
             <div className="grid gap-2 sm:grid-cols-3"><label className="text-sm">Số lượng<input type="number" min="0" step="any" className={fieldClass} value={usage.quantityUsed} onChange={(event) => updateUsage(index, { quantityUsed: event.target.value })} /></label><label className="text-sm">Đơn vị<input className={fieldClass} value={usage.quantityUnit} onChange={(event) => updateUsage(index, { quantityUnit: event.target.value })} /></label><label className="text-sm">Batch/Lot<input className={fieldClass} value={usage.batchNumber} onChange={(event) => updateUsage(index, { batchNumber: event.target.value })} /></label></div>
             <button type="button" className="text-sm text-red-700" onClick={() => setDraft({ ...draft, inputUsages: draft.inputUsages.filter((_, position) => position !== index) })}>Xóa dòng</button>
           </div>; })}

@@ -1,5 +1,7 @@
 "use client";
 
+import { scheduleRangeError } from "@/lib/cultivation/messages";
+import { SupplyForm } from "./SupplyForm";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -37,7 +39,6 @@ import type {
   ActivityExecution,
   ActivityInputUsage,
   CareHistoryResponse,
-  BiologicalLevel,
   ComplianceAssessment,
   CultivationActivity,
   CultivationDashboardData,
@@ -56,6 +57,7 @@ import {
   biologicalLevelLabels,
   formatDate,
   formatDateTime,
+  inputCategoryLabels,
   labResultLabels,
   riskLevelLabels,
 } from "./labels";
@@ -115,14 +117,13 @@ const mainViews: Array<{ key: ViewKey; label: string; icon: typeof CalendarDays 
 const advancedViews: Array<{ key: ViewKey; label: string; icon: typeof CalendarDays; permission?: string }> = [
   { key: "plans", label: "Kế hoạch mùa vụ", icon: ClipboardCheck, permission: "CULTIVATION_PLAN_MANAGE" },
   { key: "approvals", label: "Phê duyệt", icon: ShieldAlert, permission: "CHEMICAL_APPLICATION_APPROVE" },
-  { key: "inputs", label: "Vật tư", icon: Leaf, permission: "RESIDUE_STANDARD_MANAGE" },
+  { key: "inputs", label: "Vật tư", icon: Leaf, permission: "CULTIVATION_ACTIVITY_EXECUTE" },
   { key: "residue", label: "Giới hạn dư lượng", icon: Beaker, permission: "RESIDUE_STANDARD_MANAGE" },
   { key: "lab", label: "Kiểm nghiệm", icon: FlaskConical, permission: "CULTIVATION_PLAN_VIEW" },
 ];
 type AdvancedViewItem = (typeof advancedViews)[number];
 
 const activityTypes = Object.keys(activityTypeLabels) as ActivityType[];
-const chemicalLevels: BiologicalLevel[] = ["CHEMICAL", "RESTRICTED_CHEMICAL", "PROHIBITED"];
 const markets = ["VN", "EU", "CN", "JP", "KR"];
 
 const inputClass =
@@ -330,6 +331,18 @@ function EmptyState({
   );
 }
 
+function ActionError({ message, onClose }: { message: string; onClose?: () => void }) {
+  return (
+    <div role="alert" className="flex items-start justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
+      <span>
+        <b className="block text-sm text-red-800!">Chưa lưu được</b>
+        <span className="mt-1 block text-xs font-medium text-red-700">{message}</span>
+      </span>
+      {onClose ? <button type="button" onClick={onClose} className="text-xs font-bold text-red-700">Đóng</button> : null}
+    </div>
+  );
+}
+
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
@@ -409,6 +422,7 @@ export function CultivationCalendarWorkspace({ initialView = "today" }: Workspac
   const [historyError, setHistoryError] = useState(false);
   const [compliance, setCompliance] = useState<ComplianceAssessment | null>(null);
   const [safeHarvestDate, setSafeHarvestDate] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [completingActivity, setCompletingActivity] = useState<CultivationActivity | null>(null);
   const [loadingFarms, setLoadingFarms] = useState(true);
   const [loadingSeasons, setLoadingSeasons] = useState(false);
@@ -644,20 +658,20 @@ export function CultivationCalendarWorkspace({ initialView = "today" }: Workspac
   }, [context.seasonId, reloadKey]);
 
   const submitCompletion = async (id: string, payload: Record<string, unknown>) => {
-    setError(null);
+    setActionError(null);
     try {
       await cultivationClient.completeActivity(id, payload);
       setCompliance(null);
       setNotice("Đã ghi nhật ký thực hiện.");
       refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không thể hoàn thành công việc.");
+      setActionError(caught instanceof Error ? caught.message : "Không thể hoàn thành công việc.");
       throw caught;
     }
   };
 
   const mutate = async (action: () => Promise<unknown>, success: string, after?: () => void) => {
-    setError(null);
+    setActionError(null);
     setNotice(null);
     try {
       await action();
@@ -669,8 +683,12 @@ export function CultivationCalendarWorkspace({ initialView = "today" }: Workspac
         caught instanceof CultivationApiError || caught instanceof Error
           ? caught.message
           : "Không thể thực hiện thao tác.";
-      setError(message);
+      setActionError(message);
     }
+  };
+
+  const addInput = (input: AgriculturalInput) => {
+    setData((current) => current.inputs.some((item) => item.id === input.id) ? current : { ...current, inputs: [...current.inputs, input] });
   };
 
   const handleActivityStatusChange = (id: string, action: "start" | "complete" | "skip" | "cancel") => {
@@ -748,6 +766,7 @@ export function CultivationCalendarWorkspace({ initialView = "today" }: Workspac
       />
 
       {error ? <ErrorState message={error} onRetry={refresh} /> : null}
+      {actionError ? <ActionError message={actionError} onClose={() => setActionError(null)} /> : null}
       {notice ? <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-700">{notice}</div> : null}
       {loading ? <LoadingPanel /> : null}
 
@@ -803,6 +822,8 @@ export function CultivationCalendarWorkspace({ initialView = "today" }: Workspac
           actorName={user?.profile.fullName ?? "Tài khoản hiện tại"}
           plotLabel={(id) => plotMap.get(id) ?? "Khu canh tác"}
           onCreate={(body, done) => mutate(() => cultivationClient.createActivity(body), "Đã tạo công việc chăm sóc.", done)}
+          serverError={actionError}
+          onInputAdded={addInput}
           onComplete={(activity) => setCompletingActivity(activity)}
         />
       ) : null}
@@ -813,6 +834,7 @@ export function CultivationCalendarWorkspace({ initialView = "today" }: Workspac
           actorId={actorId}
           plotLabel={(id) => plotMap.get(id) ?? "Khu canh tác"}
           onApprove={(id) => mutate(() => cultivationClient.approveActivity(id, actorId), "Đã phê duyệt công việc.")}
+          inputs={data.inputs}
           onReject={(id, reason) => mutate(() => cultivationClient.rejectActivity(id, actorId, reason), "Đã từ chối công việc.")}
         />
       ) : null}
@@ -823,7 +845,7 @@ export function CultivationCalendarWorkspace({ initialView = "today" }: Workspac
         <InputView
           inputs={data.inputs}
           canManage={canManageResidue}
-          onCreate={(body, done) => mutate(() => cultivationClient.createAgriculturalInput(body), "Đã thêm vật tư nông nghiệp.", done)}
+          onAdded={addInput}
         />
       ) : null}
       {ready && view === "residue" ? (
@@ -895,11 +917,11 @@ function Hero({
             <Leaf size={14} />
             Lịch chăm sóc
           </span>
-          <h1 className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">Lịch chăm sóc vụ mùa</h1>
+          <h1 className="mt-1 text-white! text-xl font-extrabold tracking-tight sm:text-2xl">Lịch chăm sóc vụ mùa</h1>
           <p className="mt-1 max-w-2xl text-[13px] font-medium leading-5 text-[#d0ddd4]">Lên lịch, ghi nhận chăm sóc và theo dõi điều kiện thu hoạch.</p>
         </div>
         <div className="flex flex-col gap-2 text-left lg:text-right">
-          <span className="text-[13px] font-bold text-[#edf7ef]">{contextText || "Chưa có dữ liệu ngữ cảnh từ backend"}</span>
+          <span className="text-[13px] font-bold text-[#edf7ef]">{contextText || "Chưa chọn trang trại và mùa vụ"}</span>
           <span className="text-xs font-medium text-[#c2d4c8]">{lastSyncedAt ? `Đồng bộ lúc ${lastSyncedAt}` : context.seasonId ? "Sẵn sàng đồng bộ" : "Chọn ngữ cảnh khi có dữ liệu"}</span>
           <button
             type="button"
@@ -1811,7 +1833,7 @@ function PlanView({
             <Field label="Tên kế hoạch"><input required className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Ngày bắt đầu"><input required type="date" className={inputClass} value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></Field>
-              <Field label="Ngày thu hoạch dự kiến"><input type="date" className={inputClass} value={form.expectedHarvestDate} onChange={(e) => setForm({ ...form, expectedHarvestDate: e.target.value })} /></Field>
+              <Field label="Ngày thu hoạch dự kiến"><input type="date" min={form.startDate || undefined} className={inputClass} value={form.expectedHarvestDate} onChange={(e) => setForm({ ...form, expectedHarvestDate: e.target.value })} /></Field>
             </div>
             <ChipSelect label="Thị trường mục tiêu" values={markets} selected={form.targetMarketCodes} onChange={(targetMarketCodes) => setForm({ ...form, targetMarketCodes })} />
             <button className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#2E5A44] px-4 text-xs font-bold text-white">
@@ -1835,6 +1857,8 @@ function ActivityView({
   plotLabel,
   onCreate,
   onComplete,
+  serverError,
+  onInputAdded,
 }: {
   activities: CultivationActivity[];
   plans: CultivationPlan[];
@@ -1843,8 +1867,10 @@ function ActivityView({
   actorId: string;
   actorName: string;
   plotLabel: (id: string) => string;
-  onCreate: (body: Record<string, unknown>, done: () => void) => void;
+  onCreate: (body: Record<string, unknown>, done: () => void) => Promise<void>;
   onComplete: (activity: CultivationActivity) => void;
+  serverError: string | null;
+  onInputAdded: (input: AgriculturalInput) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -1860,7 +1886,12 @@ function ActivityView({
     targetPestOrDisease: "",
     biologicalControlReason: "",
   });
+  const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const isChemical = form.activityType === "CHEMICAL_TREATMENT";
+  const rangeError = scheduleRangeError(form.scheduledStartAt, form.scheduledEndAt);
+  const inputError = !isChemical || form.selectedInputIds.length ? ""
+    : "Công việc phun thuốc phải chọn ít nhất một vật tư. Chưa có trong danh sách thì bấm “Ghi vật tư mới”.";
   const activeCount = activities.filter(isActiveActivity).length;
   const closedCount = activities.length - activeCount;
   const filtered = activities.filter((activity) => {
@@ -1871,11 +1902,13 @@ function ActivityView({
     const matchesQuery = !query || activity.title.toLocaleLowerCase("vi").includes(query.toLocaleLowerCase("vi"));
     return matchesStatus && matchesQuery;
   });
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     const selectedPlan = plans.find((plan) => plan.id === form.cultivationPlanId);
-    if (!selectedPlan) return;
-    onCreate(
+    setSubmitted(true);
+    if (!selectedPlan || rangeError || inputError || saving) return;
+    setSaving(true);
+    await onCreate(
       {
         cultivationPlanId: selectedPlan.id,
         cultivationSeasonId: selectedPlan.cultivationSeasonId,
@@ -1891,10 +1924,18 @@ function ActivityView({
         approvalUserId: isChemical ? actorId : undefined,
         targetPestOrDisease: isChemical ? form.targetPestOrDisease : undefined,
         biologicalControlReason: isChemical ? form.biologicalControlReason : undefined,
-        plannedInputIds: form.selectedInputIds,
+        agriculturalInputIds: form.selectedInputIds,
       },
-      () => setOpen(false),
+      () => {
+        setOpen(false);
+        setSubmitted(false);
+        setForm((current) => ({
+          ...current, title: "", description: "", scheduledStartAt: "", scheduledEndAt: "",
+          selectedInputIds: [], targetPestOrDisease: "", biologicalControlReason: "",
+        }));
+      },
     );
+    setSaving(false);
   };
 
   return (
@@ -1981,12 +2022,14 @@ function ActivityView({
             <Field label="Tên công việc"><input required className={inputClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Bắt đầu"><input required type="datetime-local" className={inputClass} value={form.scheduledStartAt} onChange={(e) => setForm({ ...form, scheduledStartAt: e.target.value })} /></Field>
-              <Field label="Hoàn thành trước"><input type="datetime-local" className={inputClass} value={form.scheduledEndAt} onChange={(e) => setForm({ ...form, scheduledEndAt: e.target.value })} /></Field>
+              <Field label="Hoàn thành trước"><input type="datetime-local" min={form.scheduledStartAt || undefined} className={inputClass} value={form.scheduledEndAt} onChange={(e) => setForm({ ...form, scheduledEndAt: e.target.value })} /></Field>
             </div>
+            {rangeError ? <p role="alert" className="text-xs font-semibold text-red-700!">{rangeError}</p> : null}
             <Field label="Người thực hiện" hint="Lấy từ tài khoản đang đăng nhập, không nhập ID thủ công.">
               <input className={inputClass} value={actorName} disabled readOnly />
             </Field>
-            <InputMultiSelect inputs={inputs} selected={form.selectedInputIds} onChange={(selectedInputIds) => setForm({ ...form, selectedInputIds })} />
+            <InputMultiSelect onAdded={onInputAdded} chemical={isChemical} inputs={inputs} selected={form.selectedInputIds} onChange={(selectedInputIds) => setForm({ ...form, selectedInputIds })} />
+            {submitted && inputError ? <p role="alert" className="text-xs font-semibold text-red-700!">{inputError}</p> : null}
             {isChemical ? (
               <div className="grid gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3">
                 <b className="text-sm text-amber-900">Quy trình hóa chất cần phê duyệt</b>
@@ -1994,9 +2037,10 @@ function ActivityView({
                 <Field label="Biện pháp sinh học đã thử"><textarea required className={`${inputClass} h-20 py-2`} value={form.biologicalControlReason} onChange={(e) => setForm({ ...form, biologicalControlReason: e.target.value })} /></Field>
               </div>
             ) : null}
-            <button className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#2E5A44] px-4 text-xs font-bold text-white">
+            {serverError ? <ActionError message={serverError} /> : null}
+            <button disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#2E5A44] px-4 text-xs font-bold text-white disabled:opacity-60">
               <Plus size={15} />
-              Tạo công việc
+              {saving ? "Đang tạo..." : "Tạo công việc"}
             </button>
           </form>
         )}
@@ -2011,8 +2055,10 @@ function ApprovalView({
   onApprove,
   onReject,
   plotLabel,
+  inputs,
 }: {
   activities: CultivationActivity[];
+  inputs: AgriculturalInput[];
   canApprove: boolean;
   actorId: string;
   onApprove: (id: string) => void;
@@ -2035,6 +2081,11 @@ function ApprovalView({
               <Pill kind={activity.status}>{activityStatusLabels[activity.status]}</Pill>
               <b className="mt-3 block text-sm">{activity.title}</b>
               <p className="mt-1 text-xs text-amber-800">{plotLabel(activity.plotId)} · {formatDateTime(activity.scheduledStartAt)}</p>
+              <dl className="mt-2 grid gap-1 text-xs text-neutral-700">
+                <div><dt className="inline font-bold">Thuốc dự kiến: </dt><dd className="inline">{getPlannedInputNames(activity, inputs).join(", ") || "Chưa ghi"}</dd></div>
+                {activity.targetPestOrDisease ? <div><dt className="inline font-bold">Vấn đề cần xử lý: </dt><dd className="inline">{activity.targetPestOrDisease}</dd></div> : null}
+                {activity.biologicalControlReason ? <div><dt className="inline font-bold">Biện pháp sinh học đã thử: </dt><dd className="inline">{activity.biologicalControlReason}</dd></div> : null}
+              </dl>
               <div className="mt-3 flex gap-2">
                 <button type="button" onClick={() => onApprove(activity.id)} className="rounded-xl bg-[#2E5A44] px-3 py-2 text-xs font-bold text-white">Phê duyệt</button>
                 <button type="button" onClick={() => onReject(activity.id, "Cần bổ sung thông tin IPM")} className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-red-700 ring-1 ring-red-200">Từ chối</button>
@@ -2099,7 +2150,7 @@ function HistoryView({ activities, executions, usages, plotLabel }: { activities
                 <input aria-label="Lọc theo tên vật tư" className="rounded-lg border border-neutral-200 px-2 py-1.5 text-xs" onChange={(event) => { setMaterialQuery(event.target.value); setMaterialPage(0); }} placeholder="Tên vật tư" value={materialQuery} />
                 <select aria-label="Lọc theo loại vật tư" className="rounded-lg border border-neutral-200 px-2 py-1.5 text-xs" onChange={(event) => { setMaterialCategory(event.target.value); setMaterialPage(0); }} value={materialCategory}>
                   <option value="ALL">Tất cả loại</option>
-                  {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                  {categories.map((category) => <option key={category} value={category}>{inputCategoryLabels[category as keyof typeof inputCategoryLabels] ?? category}</option>)}
                 </select>
                 <select aria-label="Sắp xếp lịch sử vật tư" className="rounded-lg border border-neutral-200 px-2 py-1.5 text-xs" onChange={(event) => setMaterialSort(event.target.value as "newest" | "oldest")} value={materialSort}>
                   <option value="newest">Mới nhất</option><option value="oldest">Cũ nhất</option>
@@ -2159,64 +2210,27 @@ function HistoryView({ activities, executions, usages, plotLabel }: { activities
   );
 }
 
-function InputView({ inputs, canManage, onCreate }: { inputs: AgriculturalInput[]; canManage: boolean; onCreate: (body: Record<string, unknown>, done: () => void) => void }) {
+function InputView({ inputs, canManage, onAdded }: { inputs: AgriculturalInput[]; canManage: boolean; onAdded: (input: AgriculturalInput) => void }) {
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [level, setLevel] = useState<BiologicalLevel>("BIOLOGICAL");
   return (
-    <>
-      <Section
-        title="Vật tư nông nghiệp"
-        description="Danh mục vật tư chuẩn từ backend. Chủ vườn chỉ xem và chọn khi lập công việc."
-        action={
-          canManage ? (
-            <button type="button" onClick={() => setOpen(true)} className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#2E5A44] px-3 text-xs font-bold text-white">
-              <Plus size={14} />
-              Thêm vật tư
-            </button>
-          ) : null
-        }
-      >
-        <DataTable
-          headers={["Sản phẩm", "Mức độ sản phẩm", "Thời gian cách ly an toàn", "Trạng thái"]}
-          rows={inputs.map((input) => [input.productName, biologicalLevelLabels[input.biologicalLevel], formatSafetyInterval(input.preHarvestIntervalDays), input.status])}
-          empty="Chưa có vật tư nông nghiệp."
-        />
-      </Section>
-      <Drawer title="Thêm vật tư nông nghiệp" open={open} onClose={() => setOpen(false)}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onCreate(
-              {
-                code: `INPUT-${Date.now()}`,
-                productName: name,
-                category: chemicalLevels.includes(level) ? "CHEMICAL_PESTICIDE" : "BIOLOGICAL_CONTROL",
-                biologicalLevel: level,
-                status: "VERIFIED",
-                activeIngredients: [],
-                beneficialOrganisms: [],
-                targetPests: [],
-                applicableCrops: ["DURIAN"],
-                allowedMarketCodes: [],
-                prohibitedMarketCodes: [],
-                certificateDocumentUrls: [],
-              },
-              () => setOpen(false),
-            );
-          }}
-          className="grid gap-3"
-        >
-          <Field label="Tên sản phẩm"><input required className={inputClass} value={name} onChange={(event) => setName(event.target.value)} /></Field>
-          <Field label="Mức độ sản phẩm">
-            <select className={inputClass} value={level} onChange={(event) => setLevel(event.target.value as BiologicalLevel)}>
-              {Object.keys(biologicalLevelLabels).map((item) => <option key={item} value={item}>{biologicalLevelLabels[item as BiologicalLevel]}</option>)}
-            </select>
-          </Field>
-          <button className="rounded-xl bg-[#2E5A44] px-4 py-2 text-xs font-bold text-white">Thêm vật tư</button>
-        </form>
-      </Drawer>
-    </>
+    <Section
+      title="Vật tư nông nghiệp"
+      description={canManage ? "Danh mục dùng chung cho mọi vườn và vật tư các vườn tự ghi." : "Danh mục dùng chung và vật tư bạn tự ghi."}
+      action={
+        <button type="button" onClick={() => setOpen(true)} className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#2E5A44] px-3 text-xs font-bold text-white">
+          <Plus size={14} />
+          Thêm vật tư
+        </button>
+      }
+    >
+      {open ? <div className="mb-4"><SupplyForm catalog={canManage} onCancel={() => setOpen(false)} onSaved={(input) => { onAdded(input); setOpen(false); }} /></div> : null}
+      <DataTable
+        headers={["Sản phẩm", "Loại", "Đơn vị", "Thời gian cách ly an toàn", "Nguồn"]}
+        rows={inputs.map((input) => [input.productName, inputCategoryLabels[input.category] ?? input.category, input.unit || "—", formatSafetyInterval(input.preHarvestIntervalDays),
+          input.status === "VERIFIED" ? "Danh mục chung" : input.status === "USER_RECORDED" ? "Người dùng tự ghi" : "Không dùng được"])}
+        empty="Chưa có vật tư. Bấm “Thêm vật tư” để ghi loại phân, thuốc bạn đang dùng."
+      />
+    </Section>
   );
 }
 
@@ -2524,17 +2538,23 @@ function ChipSelect({
 }
 
 function InputMultiSelect({
+  onAdded,
+  chemical,
   inputs,
   selected,
   onChange,
 }: {
+  onAdded: (input: AgriculturalInput) => void;
+  chemical: boolean;
   inputs: AgriculturalInput[];
   selected: string[];
   onChange: (ids: string[]) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
   const filtered = inputs.filter((input) => input.productName.toLocaleLowerCase("vi").includes(query.toLocaleLowerCase("vi"))).slice(0, 8);
   return (
+    <div>
     <Field label="Vật tư sử dụng">
       <input className={inputClass} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm vật tư..." />
       <div className="mt-2 flex flex-wrap gap-2">
@@ -2560,9 +2580,20 @@ function InputMultiSelect({
               {input.productName} · {biologicalLevelLabels[input.biologicalLevel]}
             </button>
           ))}
-          {!filtered.length ? <span className="text-xs text-neutral-500">Không tìm thấy vật tư phù hợp từ backend.</span> : null}
+          {!filtered.length ? <span className="text-xs text-neutral-500">Không tìm thấy vật tư phù hợp.</span> : null}
         </div>
       ) : null}
     </Field>
+      {adding ? (
+        <div className="mt-2">
+          <SupplyForm
+            key={String(chemical)}
+            initialCategory={chemical ? "CHEMICAL_PESTICIDE" : "ORGANIC_FERTILIZER"}
+            onCancel={() => setAdding(false)}
+            onSaved={(input) => { onAdded(input); if (!selected.includes(input.id)) onChange([...selected, input.id]); setAdding(false); }}
+          />
+        </div>
+      ) : <button type="button" onClick={() => setAdding(true)} className="mt-2 text-xs font-bold text-[#2E5A44]">+ Ghi vật tư mới</button>}
+    </div>
   );
 }
