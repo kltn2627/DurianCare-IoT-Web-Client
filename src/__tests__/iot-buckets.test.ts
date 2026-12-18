@@ -3,7 +3,7 @@ import { normalizeTelemetry } from "@/lib/iot/client";
 import { loadBucketedHistory } from "@/lib/iot/history";
 import { pointSourceLabel, provenanceNotice, provenanceNoticeFromCounts } from "@/lib/iot/provenance";
 import { currentMonthKey, formatTimeLabel, historyQueryForRange, seasonMonthOptions } from "@/lib/iot/ranges";
-import { bucketLabel, seriesFromBuckets, seriesFromReadings } from "@/lib/iot/series";
+import { bucketLabel, bucketSummary, seriesFromBuckets, seriesFromReadings } from "@/lib/iot/series";
 import type { IotTelemetryBucket } from "@/lib/iot/types";
 
 const bucket = (overrides: Partial<IotTelemetryBucket> = {}): IotTelemetryBucket => ({
@@ -16,6 +16,16 @@ const query = { from: "2026-06-01T00:00:00.000Z", to: "2026-10-22T00:00:00.000Z"
 beforeEach(() => { global.fetch = jest.fn(); });
 
 describe("bucketed season history", () => {
+  it("summarises points with data, empty slots and readings per point", () => {
+    // Two 5-minute slots with 60 readings each, one empty slot between them.
+    const series = seriesFromBuckets([
+      bucket({ bucketStart: "2026-12-18T00:00:00.000Z", count: 60 }),
+      bucket({ bucketStart: "2026-12-18T00:10:00.000Z", count: 60 }),
+    ], 300);
+    expect(bucketSummary(series)).toEqual({ filled: 2, gaps: 1, readingsPerPoint: 60 });
+    expect(bucketLabel(300)).toBe("5 phút");
+  });
+
   it("reads every range as server-side buckets; a day uses 5-minute averages", () => {
     // Raw days were 10+ sequential 1000-row pages through the web proxy and took close to a minute.
     expect(SENSOR_RANGE_OPTIONS.filter(option => option.resolution === "bucketed").map(option => option.key))
