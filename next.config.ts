@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Self-contained server bundle for the VPS Docker image (deploy/Dockerfile).
+  output: "standalone",
   allowedDevOrigins: ["localhost", "192.168.1.12", "192.168.209.1"],
   async rewrites() {
     const iotServiceUrl = (

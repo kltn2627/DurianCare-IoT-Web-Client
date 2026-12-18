@@ -1,0 +1,18 @@
+# Web client on the VPS, beside the backend stack (joins its network so Caddy and the Gateway are reachable
+# by container name). Server-side calls go straight to the Gateway inside the network, not over the internet.
+services:
+  web:
+    image: duriancare-web:latest
+    container_name: duriancare-web
+    restart: unless-stopped
+    environment:
+      DURIANCARE_API_URL: http://duriancare-gateway:8080
+      CHAT_SERVICE_URL: http://duriancare-gateway:8080
+      IOT_SERVICE_URL: http://duriancare-iot-service:3001
+    networks: [duriancare]
+    mem_limit: 768m
+
+networks:
+  duriancare:
+    name: duriancare_duriancare-network
+    external: true
