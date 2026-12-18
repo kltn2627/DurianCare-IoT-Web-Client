@@ -108,6 +108,16 @@ function emptyPoint(at: string): SensorChartPoint {
   };
 }
 
+/** Bucketed chart facts for the summary: slots with data, empty slots, and readings averaged into each point. */
+export function bucketSummary(series: SensorSeries) {
+  const filled = series.points.filter((point) => point.measuredCount + point.syntheticCount > 0).length;
+  return {
+    filled,
+    gaps: series.points.length - filled,
+    readingsPerPoint: filled > 0 ? Math.round(series.sampleCount / filled) : 0,
+  };
+}
+
 export function bucketLabel(seconds: number) {
   if (seconds % 86400 === 0) return `${seconds / 86400} ngày`;
   if (seconds % 3600 === 0) return `${seconds / 3600} giờ`;

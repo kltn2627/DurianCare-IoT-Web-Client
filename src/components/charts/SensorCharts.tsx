@@ -9,7 +9,7 @@ import { iotClient } from "@/lib/iot/client";
 import type { IotDevice, IotEstimatedSoil, IotTelemetryReading } from "@/lib/iot/types";
 import { currentMonthKey, formatTimeLabel, historyQueryForRange, seasonMonthOptions } from "@/lib/iot/ranges";
 import { completeTelemetryHistory, loadBucketedHistory, loadDashboardHistory } from "@/lib/iot/history";
-import { EMPTY_SERIES, bucketLabel, seriesFromBuckets, seriesFromReadings, type SensorSeries, type SoilStatusCounts } from "@/lib/iot/series";
+import { EMPTY_SERIES, bucketLabel, bucketSummary, seriesFromBuckets, seriesFromReadings, type SensorSeries, type SoilStatusCounts } from "@/lib/iot/series";
 import { IotDeviceRegistration } from "@/components/iot/IotDeviceRegistration";
 import { IotDevicePanel } from "@/components/iot/IotDevicePanel";
 
@@ -76,6 +76,7 @@ export function SensorCharts() {
   }));
   // Bucketed views hold explicit empty slots; bridging them would draw measurements that do not exist.
   const keepGaps = history.resolution === "bucketed";
+  const bucketFacts = useMemo(() => bucketSummary(history), [history]);
   const statusData = useMemo(() => statusDistribution(seasonHistory.statusCounts), [seasonHistory]);
   const incompleteHistory = history.incomplete || seasonHistory.incomplete;
   const monthOptions = useMemo(() => seasonMonthOptions(), []);
@@ -416,7 +417,10 @@ export function SensorCharts() {
           <SummaryRow label="Số mẫu trong dải" value={`${history.sampleCount}`} />
           {history.syntheticCount > 0 ? <SummaryRow label="Trong đó dữ liệu bổ sung" value={`${history.syntheticCount} mẫu`} /> : null}
           {history.resolution === "bucketed" && history.bucketSeconds
-            ? <SummaryRow label="Điểm trên biểu đồ" value={`${chartData.length} (trung bình mỗi ${bucketLabel(history.bucketSeconds)})`} />
+            ? <>
+              <SummaryRow label="Điểm trên biểu đồ" value={`${bucketFacts.filled} điểm · mỗi điểm = trung bình ${bucketLabel(history.bucketSeconds)} (~${bucketFacts.readingsPerPoint} bản đo)`} />
+              {bucketFacts.gaps > 0 ? <SummaryRow label="Khoảng trống (thiết bị không gửi)" value={`${bucketFacts.gaps} × ${bucketLabel(history.bucketSeconds)}`} /> : null}
+            </>
             : chartData.length < history.sampleCount ? <SummaryRow label="Mẫu thực tế đại diện trên biểu đồ" value={`${chartData.length}`} /> : null}
           {incompleteHistory ? <p role="status" className="text-sm text-amber-800">Lịch sử bị giới hạn ở 1.000 mẫu; chưa tải được phần còn lại. Biểu đồ và phân bố chỉ tính các mẫu đã tải.</p> : null}
           <SummaryRow label="Mẫu từ tháng 6/2026" value={`${seasonHistory.sampleCount} mẫu`} />
