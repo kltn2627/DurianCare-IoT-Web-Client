@@ -1,0 +1,9 @@
+[Unit]
+Description=Deploy the DurianCare web client when main has a new tested commit
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/duriancare-web/deploy/vps-deploy.sh
+TimeoutStartSec=1200

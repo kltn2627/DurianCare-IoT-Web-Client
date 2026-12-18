@@ -62,7 +62,9 @@ jobs:
     # Runs only after the verify job passes. Pushes to main go to production;
     # pull requests into dev/main get a preview URL. Fork PRs have no secrets and skip.
     needs: verify
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Production now runs on the VPS (deploy/vps-deploy.sh pulls main once this workflow's verify job passes).
+    # Netlify deploys run only when the repository variable NETLIFY_DEPLOY is 'true'.
+    if: vars.NETLIFY_DEPLOY == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

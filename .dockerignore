@@ -1,0 +1,8 @@
+node_modules
+.next
+.git
+.netlify
+coverage
+*.tsbuildinfo
+.env*
+!.env.example
