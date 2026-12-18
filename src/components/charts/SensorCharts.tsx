@@ -13,14 +13,18 @@ import { EMPTY_SERIES, bucketLabel, seriesFromBuckets, seriesFromReadings, type 
 import { IotDeviceRegistration } from "@/components/iot/IotDeviceRegistration";
 import { IotDevicePanel } from "@/components/iot/IotDevicePanel";
 
+// The latest reading is cheap and refreshes often; charts are averages that barely move, so they refresh slower.
 const POLL_INTERVAL_MS = 8000;
+const HISTORY_REFRESH_MS = 60000;
 const FALLBACK_DEVICE_ID = process.env.NEXT_PUBLIC_DEFAULT_IOT_DEVICE_ID ?? "esp32-01";
 const CONNECTION_LABELS: Record<string, string> = {
   ONLINE: "Đang kết nối", STALE: "Dữ liệu đã cũ", OFFLINE: "Mất kết nối", INACTIVE: "Ngừng hoạt động", MAINTENANCE: "Đang bảo trì",
 };
 export const SENSOR_RANGE_OPTIONS = [
-  { key: "today", label: "Hôm nay", limit: 1000, resolution: "raw" },
-  { key: "24h", label: "24 Giờ qua", limit: 1000, resolution: "raw" },
+  // A day holds ~9k raw rows (10 s cadence) = 10+ sequential pages through the web proxy; 5-minute
+  // server-side averages draw the same curve in one small request.
+  { key: "today", label: "Hôm nay", limit: 1000, resolution: "bucketed", maxBuckets: 300 },
+  { key: "24h", label: "24 Giờ qua", limit: 1000, resolution: "bucketed", maxBuckets: 300 },
   // A week holds ~60k raw rows at the device's 10 s cadence; per-source hourly averages draw it evenly.
   { key: "7d", label: "7 Ngày qua", limit: 1000, resolution: "bucketed" },
   // Long ranges exceed the raw-row cap, so they read server-side per-source time buckets.
@@ -43,6 +47,8 @@ const STATUS_COLORS = {
 export function SensorCharts() {
   const [devices, setDevices] = useState<IotDevice[]>([]);
   const requestSequence = useRef(0);
+  const latestSequence = useRef(0);
+  const polling = useRef(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState("");
   const [timeRange, setTimeRange] = useState<TimeRangeKey>("24h");
   const [climateMode, setClimateMode] = useState<SensorChartMode>("area");
@@ -106,6 +112,7 @@ export function SensorCharts() {
   const loadTelemetry = useCallback(async (deviceId: string, options: { showLoading?: boolean } = {}) => {
     if (!deviceId) return;
     const sequence = ++requestSequence.current;
+    latestSequence.current = sequence;
     const device = devices.find((item) => item.id === deviceId);
     if (!device) return;
     const isRawSensorFallback = device?.telemetrySource === "raw-sensor";
@@ -121,8 +128,9 @@ export function SensorCharts() {
       const now = new Date();
       const fetchHistory = async (range: TimeRangeKey): Promise<SensorSeries> => {
         const query = historyQueryForRange(range, now, range === "month" ? selectedMonth : undefined);
-        if (SENSOR_RANGE_OPTIONS.find((option) => option.key === range)?.resolution === "bucketed") {
-          const bucketed = await loadBucketedHistory(device, query);
+        const option = SENSOR_RANGE_OPTIONS.find((item) => item.key === range);
+        if (option?.resolution === "bucketed") {
+          const bucketed = await loadBucketedHistory(device, query, "maxBuckets" in option ? option.maxBuckets : undefined);
           if (bucketed) return seriesFromBuckets(bucketed.buckets, bucketed.range.bucketSeconds);
         }
         const raw = isRawSensorFallback
@@ -169,13 +177,37 @@ export function SensorCharts() {
     return () => { requestSequence.current += 1; };
   }, [loadTelemetry, selectedDeviceId]);
 
+  // Only the latest reading polls fast. A tick is skipped while the previous one is still running, so a slow
+  // network never piles up overlapping requests.
+  const refreshLatest = useCallback(async (deviceId: string) => {
+    const device = devices.find((item) => item.id === deviceId);
+    if (!device || polling.current) return;
+    polling.current = true;
+    const sequence = latestSequence.current;
+    try {
+      const next = device.telemetrySource === "raw-sensor"
+        ? { telemetry: await iotClient.rawLatestTelemetry(device.deviceUid), estimated: null }
+        : await iotClient.latestTelemetry(deviceId).then(response => ({
+          telemetry: response.telemetry, estimated: response.latestByMetric?.soilMoistureEstimated ?? null,
+        }));
+      if (sequence !== latestSequence.current) return;
+      setLatest(next.telemetry);
+      setEstimatedSoil(next.estimated);
+    } catch {
+      // A missed tick keeps the last value; the next tick or the full refresh reports real failures.
+    } finally {
+      polling.current = false;
+    }
+  }, [devices]);
+
   useEffect(() => {
     if (!selectedDeviceId) return undefined;
-    const interval = window.setInterval(() => {
-      void loadTelemetry(selectedDeviceId, { showLoading: false });
-    }, POLL_INTERVAL_MS);
-    return () => window.clearInterval(interval);
-  }, [loadTelemetry, selectedDeviceId]);
+    const latestTimer = window.setInterval(() => { void refreshLatest(selectedDeviceId); }, POLL_INTERVAL_MS);
+    const historyTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadTelemetry(selectedDeviceId, { showLoading: false });
+    }, HISTORY_REFRESH_MS);
+    return () => { window.clearInterval(latestTimer); window.clearInterval(historyTimer); };
+  }, [loadTelemetry, refreshLatest, selectedDeviceId]);
 
   return (
     <section id="sensors" className="panel scroll-mt-24 p-7 lg:p-8">

@@ -89,6 +89,15 @@ function historyQuery(query: { from?: string; limit?: number; to?: string }) {
   return text ? `?${text}` : "";
 }
 
+function bucketParams(query: { device_id?: string; from: string; maxBuckets?: number; to: string }) {
+  const params = new URLSearchParams();
+  if (query.device_id) params.set("device_id", query.device_id);
+  params.set("from", query.from);
+  params.set("to", query.to);
+  if (query.maxBuckets) params.set("maxBuckets", String(query.maxBuckets));
+  return params.toString();
+}
+
 export const iotClient = {
   registerDevice: (deviceUid: string, farmId: string) =>
     iotRequest<{ device: IotDevice }>("/api/backend/iot/devices", {
@@ -137,13 +146,13 @@ export const iotClient = {
     );
     return response.data.map(normalizeTelemetry).filter((item): item is IotTelemetryReading => item !== null).reverse();
   },
-  telemetryBuckets: async (deviceId: string, query: { from: string; to: string }) =>
+  telemetryBuckets: async (deviceId: string, query: { from: string; maxBuckets?: number; to: string }) =>
     normalizeBuckets(await iotRequest<IotTelemetryBucketResponse>(
-      `/api/backend/iot/devices/${encodeURIComponent(deviceId)}/telemetry/buckets${historyQuery({ from: query.from, to: query.to })}`,
+      `/api/backend/iot/devices/${encodeURIComponent(deviceId)}/telemetry/buckets?${bucketParams(query)}`,
     )),
-  rawTelemetryBuckets: async (deviceUid: string, query: { from: string; to: string }) =>
+  rawTelemetryBuckets: async (deviceUid: string, query: { from: string; maxBuckets?: number; to: string }) =>
     normalizeBuckets(await iotRequest<IotTelemetryBucketResponse>(
-      `/api/backend/v1/sensors/history/buckets?${new URLSearchParams({ device_id: deviceUid, from: query.from, to: query.to })}`,
+      `/api/backend/v1/sensors/history/buckets?${bucketParams({ ...query, device_id: deviceUid })}`,
     )),
   telemetryHistory: async (
     deviceId: string,
