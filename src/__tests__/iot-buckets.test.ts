@@ -16,10 +16,11 @@ const query = { from: "2026-06-01T00:00:00.000Z", to: "2026-10-22T00:00:00.000Z"
 beforeEach(() => { global.fetch = jest.fn(); });
 
 describe("bucketed season history", () => {
-  it("uses server-side buckets from a week up; today and 24 h stay raw", () => {
-    // A week of 10 s device rows (~60k) sampled raw left gaps; hourly per-source averages draw it evenly.
+  it("reads every range as server-side buckets; a day uses 5-minute averages", () => {
+    // Raw days were 10+ sequential 1000-row pages through the web proxy and took close to a minute.
     expect(SENSOR_RANGE_OPTIONS.filter(option => option.resolution === "bucketed").map(option => option.key))
-      .toEqual(["7d", "month", "season"]);
+      .toEqual(["today", "24h", "7d", "month", "season"]);
+    expect(SENSOR_RANGE_OPTIONS.filter(option => "maxBuckets" in option).map(option => option.key)).toEqual(["today", "24h"]);
   });
 
   it("draws simulated soil moisture as its own series, never as a measurement", () => {

@@ -8,11 +8,13 @@ import type { IotRawTelemetryHistoryResponse, IotTelemetryReading } from "./type
 export async function loadBucketedHistory(
   device: { deviceUid: string; id: string; telemetrySource?: "registry" | "raw-sensor" },
   query: { from: string; to: string },
+  maxBuckets?: number,
 ) {
+  const bucketQuery = maxBuckets ? { ...query, maxBuckets } : query;
   try {
     return device.telemetrySource === "raw-sensor"
-      ? await iotClient.rawTelemetryBuckets(device.deviceUid, query)
-      : await iotClient.telemetryBuckets(device.id, query);
+      ? await iotClient.rawTelemetryBuckets(device.deviceUid, bucketQuery)
+      : await iotClient.telemetryBuckets(device.id, bucketQuery);
   } catch (error) {
     if (error instanceof IotApiError && error.status === 404) return null;
     throw error;
